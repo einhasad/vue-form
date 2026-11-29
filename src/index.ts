@@ -6,8 +6,9 @@
 // Composables
 export { useForm, useFormOptional, useProvideForm } from './vue/useForm'
 export type { FormContext, SubmitOptions } from './vue/useForm'
+export type { SubmitIntentListeners } from './vue/submitIntent'
 export { useField } from './vue/useField'
-export type { UseFieldOptions, UseFieldReturn } from './vue/useField'
+export type { UseFieldOptions, UseFieldReturn, ValidateOn } from './vue/useField'
 export { useFieldArray } from './vue/useFieldArray'
 export type { FieldArrayRow, UseFieldArrayOptions } from './vue/useFieldArray'
 

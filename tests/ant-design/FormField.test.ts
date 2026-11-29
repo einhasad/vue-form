@@ -182,6 +182,35 @@ describe('ant-design FormField', () => {
     expect(slotField.id).toBe(idBefore)
   })
 
+  it('validate-on="submit" and a pressed submit control keep field.onBlur from validating; the blur event is still emitted', () => {
+    const blurs: unknown[] = []
+    const fields: Record<string, FormFieldBinding> = {}
+    const slotFor = (name: string) => ({
+      default: ({ field }: { field: FormFieldBinding }) => {
+        fields[name] = field
+        return h('input')
+      },
+    })
+    const { ctxHolder } = mountWithForm(() => () => [
+      h(FormField, { modelValue: '', attribute: 'onSubmit', validateOn: 'submit', validators: [rules.required('A')], onBlur: (v: unknown) => blurs.push(v) }, slotFor('onSubmit')),
+      h(FormField, { modelValue: '', attribute: 'onBlur', validators: [rules.required('B')] }, slotFor('onBlur')),
+    ])
+
+    fields.onSubmit.onBlur()
+    expect(blurs).toEqual([''])
+    expect(fields.onSubmit.invalid).toBe(false)
+
+    ctxHolder.ctx.submitIntent.value = true
+    fields.onBlur.onBlur()
+    expect(fields.onBlur.invalid).toBe(false)
+
+    ctxHolder.ctx.submitIntent.value = false
+    fields.onBlur.onBlur()
+    expect(fields.onBlur.invalid).toBe(true)
+    expect(ctxHolder.ctx.validateAll()).toBe(false)
+    expect(fields.onSubmit.invalid).toBe(true)
+  })
+
   it('links the label to the slotted control through field.id', () => {
     let slotField!: FormFieldBinding
     const { wrapper } = mountWithForm(() => () =>

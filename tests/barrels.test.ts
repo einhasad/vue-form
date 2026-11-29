@@ -10,10 +10,13 @@ import type {
   FieldHandle,
   FormContext,
   Strings,
+  SubmitIntentListeners,
+  SubmitOptions,
   SyncValidator,
   UseFieldArrayOptions,
   UseFieldOptions,
   UseFieldReturn,
+  ValidateOn,
   Validator,
 } from '../src/index'
 import type {
@@ -113,6 +116,13 @@ describe('public barrels', () => {
     expectTypeOf(new headless.Field('a')).toMatchTypeOf<HeadlessFieldHandle>()
     expectTypeOf<HeadlessAttributeError>().toEqualTypeOf<AttributeError>()
     expectTypeOf<HeadlessApplyErrorsOptions>().toEqualTypeOf<ApplyErrorsOptions>()
+  })
+
+  it('main barrel exports the submit helper types', () => {
+    expectTypeOf<FormContext['submitIntentListeners']>().toEqualTypeOf<SubmitIntentListeners>()
+    expectTypeOf<Parameters<FormContext['submit']>[1]>().toEqualTypeOf<SubmitOptions | undefined>()
+    expectTypeOf<ValidateOn>().toEqualTypeOf<'blur' | 'input' | 'submit'>()
+    expectTypeOf<'submit'>().toMatchTypeOf<UseFieldOptions['validateOn']>()
   })
 
   it('applyErrors accepts entries typed by an application interface', () => {

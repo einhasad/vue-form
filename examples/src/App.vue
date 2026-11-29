@@ -403,6 +403,11 @@
                 <td><code>MaybeRefOrGetter&lt;Validator[] | undefined&gt;</code></td>
                 <td>A plain array is copied once. A ref, computed or getter is read at each validation, so rules follow props such as <code>:required</code>; see <a href="#dynamic-rules">Dynamic rules</a>.</td>
               </tr>
+              <tr>
+                <td><code>validateOn?</code></td>
+                <td><code>MaybeRefOrGetter&lt;'blur' | 'input' | 'submit' | undefined&gt;</code></td>
+                <td>When the field validates by itself. <code>'blur'</code> (default): <code>onBlur()</code> validates. <code>'input'</code>: also every model change. <code>'submit'</code>: <code>onBlur()</code> does nothing. A field that already shows errors re-validates on every model change in all modes.</td>
+              </tr>
             </tbody>
           </table>
         </div>
@@ -453,7 +458,7 @@
               <tr>
                 <td><code>onBlur(value?)</code></td>
                 <td><code>(unknown?) =&gt; FieldError[]</code></td>
-                <td>Same as <code>validate(value?)</code>. Bind it to the control's <code>blur</code>; the event it receives is ignored.</td>
+                <td>Same as <code>validate(value?)</code>. Bind it to the control's <code>blur</code>; the event it receives is ignored. Skips validation with <code>validateOn: 'submit'</code> and while the form's <code>submitIntent</code> is on.</td>
               </tr>
             </tbody>
           </table>
@@ -551,6 +556,16 @@
                 <td><code>submit(send, { onError? })</code></td>
                 <td><code>(() =&gt; Promise&lt;R&gt;, SubmitOptions?) =&gt; Promise&lt;R | undefined&gt;</code></td>
                 <td>Opt-in sequence: skip while <code>loading</code>, <code>clearErrors()</code>, <code>validateAll()</code>, <code>validateAllAsync()</code> with <code>loading</code> on, then <code>send()</code>. Resolves with the result of <code>send()</code>, or <code>undefined</code> when validation failed, it was skipped, or <code>onError</code> handled a rejection. Without <code>onError</code> a rejection makes it reject.</td>
+              </tr>
+              <tr>
+                <td><code>submitIntent</code></td>
+                <td><code>Ref&lt;boolean&gt;</code></td>
+                <td><code>true</code> while the submit control is being pressed. Meanwhile <code>onBlur()</code> of every field skips validation. Stays <code>false</code> unless you bind the listeners or set it yourself.</td>
+              </tr>
+              <tr>
+                <td><code>submitIntentListeners</code></td>
+                <td><code>SubmitIntentListeners</code></td>
+                <td><code>{ onPointerdownCapture, onClickCapture, onFocusin }</code> for <code>v-bind</code> on the form element: on for a <code>pointerdown</code> on an enabled submit button or input, off on the next <code>click</code> or <code>focusin</code>.</td>
               </tr>
               <tr>
                 <td><code>fields</code></td>
@@ -754,7 +769,17 @@
               <tr>
                 <td><code>UseFieldOptions</code></td>
                 <td>main</td>
-                <td><code>{ attribute, modelValue, validators? }</code> passed to <code>useField</code> (table above).</td>
+                <td><code>{ attribute, modelValue, validators?, validateOn? }</code> passed to <code>useField</code> (table above).</td>
+              </tr>
+              <tr>
+                <td><code>ValidateOn</code></td>
+                <td>main</td>
+                <td><code>'blur' | 'input' | 'submit'</code>, the <code>validateOn</code> option.</td>
+              </tr>
+              <tr>
+                <td><code>SubmitIntentListeners</code></td>
+                <td>main</td>
+                <td>Type of <code>FormContext.submitIntentListeners</code>.</td>
               </tr>
               <tr>
                 <td><code>UseFieldReturn</code></td>
@@ -1002,6 +1027,12 @@
           the fields registered under that attribute, and the entries no field matched come
           back for <code>setFormErrors</code>. Type <code>taken</code>: the username error shows
           on the field, the error for <code>plan</code> (no such field) above the button.
+        </p>
+        <p>
+          The form element binds <code>form.submitIntentListeners</code>. While the submit button
+          is being pressed, <code>form.submitIntent</code> is <code>true</code> and fields skip
+          their blur validation, so no error appears under the focused field and pushes the
+          button away from the click. Try it: focus the empty Username field and click Submit.
         </p>
         <ExampleFrame
           file="SubmitHelperExample.vue"

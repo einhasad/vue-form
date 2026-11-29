@@ -164,6 +164,12 @@ Everything below is imported from `@einhasad-vue/vue-form` unless a subpath is n
 - `attribute: MaybeRefOrGetter<string>` — the field's name in the form, dotted paths allowed (`parts.0.sku`). A plain string is **read once**. With a ref, computed or getter the field **re-registers when the attribute changes**: the form finds it under the new attribute at once, its position among the fields and its errors are kept, and pattern validators are re-matched. See [Array fields](#array-fields).
 - `modelValue: Ref<unknown>` — the field's value; usually a writable `computed` over your `v-model` prop. Read on every validation.
 - `validators?: MaybeRefOrGetter<Validator[] | undefined>` — a plain array is **copied once** when `useField` runs; a ref, computed or getter is **read at each validation**. See [Changing rules at runtime](#changing-rules-at-runtime).
+- `validateOn?: MaybeRefOrGetter<'blur' | 'input' | 'submit' | undefined>` (type `ValidateOn`) — when the field validates by itself. Default `'blur'`:
+  - `'blur'` — `onBlur()` validates.
+  - `'input'` — `onBlur()` validates, and so does every model change.
+  - `'submit'` — `onBlur()` does nothing; the field is validated by `validateAll()` / `submit()` or your own `validate()` call.
+
+  In every mode a field that already shows errors re-validates on each model change, and `validate()` / `validateAll()` always run.
 
 `UseFieldReturn`:
 
@@ -174,7 +180,7 @@ Everything below is imported from `@einhasad-vue/vue-form` unless a subpath is n
 | `firstError` | `ComputedRef<FieldError \| undefined>` | `errors[0]`. |
 | `validate(value?)` | `(value?: unknown) => FieldError[]` | Sync pass (see [Async validators](#async-validators)). Without an argument it validates the current model value; with one it validates that value. |
 | `validateAsync(value?)` | `(value?: unknown) => Promise<FieldError[]>` | Awaits every validator; same optional `value`. |
-| `onBlur(value?)` | `(value?: unknown) => FieldError[]` | Same as `validate(value?)`; bind it to the control's `blur`. |
+| `onBlur(value?)` | `(value?: unknown) => FieldError[]` | Same as `validate(value?)`; bind it to the control's `blur`. It skips validation and returns the current errors with `validateOn: 'submit'` and while the form's [`submitIntent`](#submit-intent) is on. |
 
 Once a field shows errors, it re-validates (sync) on every model change, so errors update as the user types.
 
@@ -213,6 +219,8 @@ function onInput(event: Event) {
 | `formErrors` | `Ref<FieldError[]>` — form-level errors. |
 | `loading` | `Ref<boolean>` — a flag for your submit flow. Only `submit()` sets it; if you do not call `submit()`, the library never touches it. |
 | `submit(send, { onError? })` | Opt-in submit sequence; resolves with what `send()` resolved, or `undefined`. See [Submit helper](#submit-helper-opt-in). |
+| `submitIntent` | `Ref<boolean>` — `true` while the submit control is being pressed; `onBlur()` of every field skips validation meanwhile. See [Submit intent](#submit-intent). |
+| `submitIntentListeners` | `{ onPointerdownCapture, onClickCapture, onFocusin }` (type `SubmitIntentListeners`) — bind with `v-bind` on your form element to drive `submitIntent`. |
 | `register(handle)` / `unregister(handle)` | Called by `useField`. Use them only to register a custom `FieldHandle` implementation. `register` on a handle that is already registered keeps its position and re-matches the pattern validators (call it after changing `handle.attribute`); `unregister` takes the pattern validators back. |
 
 Removing or replacing validators does not re-validate; current errors stay until the next validation.
@@ -271,6 +279,25 @@ if (saved) router.push(`/users/${saved.id}`)
 - `undefined` means "nothing was sent" or "`onError` handled it". If your `send()` resolves with `undefined` itself you cannot tell them apart: resolve with a value, or do the success work inside `send`.
 - `SubmitOptions` is `{ onError?(reason: unknown): void | Promise<void> }`.
 - Writing the sequence yourself stays fully supported: `clearErrors()`, `validateAll()`, `validateAllAsync()`, your request, `setFieldErrors` / `setFormErrors`, with `loading` as your own flag.
+
+### Submit intent
+
+A user fills the last field and clicks Save. The press blurs the field first; if blur validation now shows an error, the layout shifts, the button moves and the click misses it: nothing is submitted. `submitIntent` prevents that: while it is `true`, `onBlur()` of every field in the form skips validation (the submit validates everything anyway).
+
+Opt in by binding the listeners on the element that contains the fields and the submit control:
+
+```vue
+<form v-bind="formCtx.submitIntentListeners" novalidate @submit.prevent="onSubmit">
+  <!-- fields -->
+  <button type="submit">Save</button>
+</form>
+```
+
+- `submitIntent` turns `true` on `pointerdown` on an enabled submit control: `<button>` without `type` or with `type="submit"`, `<input type="submit">`, `<input type="image">`, or anything inside one. A press anywhere else turns it `false`.
+- It turns `false` again on the next `click` or `focusin` inside the element, and when `submit()` is called.
+- Only `onBlur()` is affected. `validate()`, `validateAll()` and re-validation of fields that already show errors work as always.
+- Without the listeners nothing changes: the flag stays `false`.
+- For a submit control the listeners cannot see (a clickable element that is not a button, a button outside the form), set `formCtx.submitIntent.value = true` in its `pointerdown` handler yourself.
 
 ### Async validators
 
@@ -331,7 +358,7 @@ const vinUnique: Validator = async (v) => {
 formCtx.addFieldValidator('vin', vinUnique)
 ```
 
-Types: `Validator` (sync or async), `SyncValidator`, `FieldError` (`{ message: string; key?: string; [extra: string]: unknown }`), `FieldHandle`, `AttributeError` (`{ attribute: string; message: string }`), `ApplyErrorsOptions` (`{ normalize?(attribute: string): string }`), `FieldArrayRow<T>`, `UseFieldArrayOptions<T>`.
+Types: `Validator` (sync or async), `SyncValidator`, `FieldError` (`{ message: string; key?: string; [extra: string]: unknown }`), `FieldHandle`, `AttributeError` (`{ attribute: string; message: string }`), `ApplyErrorsOptions` (`{ normalize?(attribute: string): string }`), `FieldArrayRow<T>`, `UseFieldArrayOptions<T>`, `SubmitOptions`, `SubmitIntentListeners`, `ValidateOn`.
 
 ### Changing rules at runtime
 
@@ -550,6 +577,7 @@ const categories = [
 | `label` | `string \| false` | Label text. Omit it or pass `false` for no label — then give the control an `aria-label`. |
 | `required` | `boolean` | Shows antd's required mark only. It adds no validator — pass `rules.required()` too. |
 | `validators` | `Validator[]` | Read at each validation, so a changed array takes effect; see [Changing rules at runtime](#changing-rules-at-runtime). |
+| `validateOn` | `'blur' \| 'input' \| 'submit'` | When the field validates by itself; default `'blur'`. Same as the `useField` option. |
 
 Events: `update:modelValue`, `blur` (with the current value). Exposed via template ref: `validate(value?)`, `validateAsync(value?)` (the `useField` methods). There is no `disabled` prop: a disabled control inside `FormField` is still validated — unmount the field with `v-if` or clear its rules with `setFieldValidators(attribute, [])`.
 
@@ -558,7 +586,7 @@ The default slot receives `{ field }` (type `FormFieldSlotProps`; `field` is a `
 | `field.` | Type | Bind it to |
 | --- | --- | --- |
 | `value` | `unknown` (writable) | `v-model:value` / `v-model:checked` |
-| `onBlur` | `() => void` | `@blur` |
+| `onBlur` | `() => void` | `@blur` — emits `blur`, then validates unless `validateOn` is `'submit'` or the form's `submitIntent` is on |
 | `status` | `'' \| 'error'` | `:status` |
 | `invalid` | `boolean` | `:aria-invalid` |
 | `id` | `string` | `:id` — links the label to the control |

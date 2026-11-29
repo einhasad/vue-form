@@ -1,6 +1,7 @@
 import { hasInjectionContext, provide, inject, ref, type InjectionKey, type Ref } from 'vue'
 import { Form } from '../headless/Form'
 import { getStrings } from '../headless/strings'
+import { createSubmitIntent, type SubmitIntentListeners } from './submitIntent'
 import type {
   ApplyErrorsOptions,
   AttributeError,
@@ -39,6 +40,9 @@ export interface FormContext {
   loading: Ref<boolean>
 
   submit<R>(send: () => Promise<R>, options?: SubmitOptions): Promise<R | undefined>
+
+  submitIntent: Ref<boolean>
+  submitIntentListeners: SubmitIntentListeners
 }
 
 export function useProvideForm(): FormContext {
@@ -46,6 +50,7 @@ export function useProvideForm(): FormContext {
   const fields = ref<FieldHandle[]>([])
   const formErrors = ref<FieldError[]>([])
   const loading = ref(false)
+  const { submitIntent, submitIntentListeners } = createSubmitIntent()
 
   const ctx: FormContext = {
     register(h) {
@@ -94,6 +99,7 @@ export function useProvideForm(): FormContext {
     // the async validation, not only around `send`, so a second click that
     // lands while validators are still running cannot start a second request.
     async submit(send, options = {}) {
+      submitIntent.value = false
       if (loading.value) return undefined
       ctx.clearErrors()
       if (!form.validateAll()) return undefined
@@ -109,6 +115,9 @@ export function useProvideForm(): FormContext {
       }
       return undefined
     },
+
+    submitIntent,
+    submitIntentListeners,
   }
 
   provide(FORM_KEY, ctx)

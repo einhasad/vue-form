@@ -45,6 +45,9 @@ function onError(reason: unknown) {
   }
 }
 
+// The <form> binds form.submitIntentListeners: pressing Submit does not run
+// the blur validation of the focused field first.
+//
 // submit(): skip while loading, clear errors, validate (sync, then async),
 // toggle `loading`, call send, hand a rejection to onError.
 async function onSubmit() {
@@ -56,6 +59,7 @@ async function onSubmit() {
 
 <template>
   <form
+    v-bind="form.submitIntentListeners"
     class="demo-form"
     novalidate
     @submit.prevent="onSubmit"

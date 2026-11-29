@@ -14,10 +14,13 @@ import { Field } from '../headless/Field'
 import type { FieldError, FieldHandle, Validator } from '../headless/types'
 import { useFormOptional } from './useForm'
 
+export type ValidateOn = 'blur' | 'input' | 'submit'
+
 export interface UseFieldOptions {
   attribute: MaybeRefOrGetter<string>
   modelValue: Ref<unknown>
   validators?: MaybeRefOrGetter<Validator[] | undefined>
+  validateOn?: MaybeRefOrGetter<ValidateOn | undefined>
 }
 
 export interface UseFieldReturn {
@@ -67,11 +70,13 @@ export function useField(opts: UseFieldOptions): UseFieldReturn {
     else pullModel()
   }
 
+  const validateOn = (): ValidateOn => toValue(opts.validateOn) ?? 'blur'
+
   // Mirror the Vue model into the headless field. If errors are already shown,
   // re-validate inline so the user sees them clear/update as they type.
   watch(opts.modelValue, (v) => {
     field.value = v
-    if (errors.value.length) {
+    if (errors.value.length || validateOn() === 'input') {
       field.validate()
       sync()
     }
@@ -89,6 +94,13 @@ export function useField(opts: UseFieldOptions): UseFieldReturn {
     await field.validateAsync()
     sync()
     return errors.value
+  }
+
+  // While the submit control is being pressed the blur belongs to that press:
+  // the submit validates every field anyway.
+  const onBlur = (...pending: [value?: unknown]): FieldError[] => {
+    if (validateOn() === 'submit' || formCtx?.submitIntent.value) return errors.value
+    return validate(...pending)
   }
 
   // Adapter handle — the form holds this and uses it for validateAll, etc.
@@ -160,6 +172,6 @@ export function useField(opts: UseFieldOptions): UseFieldReturn {
     firstError: computed<FieldError | undefined>(() => errors.value[0]),
     validate,
     validateAsync,
-    onBlur: validate,
+    onBlur,
   }
 }

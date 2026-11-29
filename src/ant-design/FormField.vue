@@ -19,7 +19,7 @@ function createFieldId(attribute: string): string {
 
 <script setup lang="ts">
 import { computed, reactive } from 'vue'
-import { useField } from '../vue/useField'
+import { useField, type ValidateOn } from '../vue/useField'
 import type { Validator } from '../headless/types'
 import type { FormFieldBinding, FormFieldSlotProps } from './types'
 
@@ -29,6 +29,7 @@ const props = defineProps<{
   label?: string | false
   required?: boolean
   validators?: Validator[]
+  validateOn?: ValidateOn
 }>()
 
 const emit = defineEmits<{
@@ -49,6 +50,7 @@ const f = useField({
   attribute: () => props.attribute,
   modelValue: value,
   validators: () => props.validators,
+  validateOn: () => props.validateOn,
 })
 
 const id = createFieldId(props.attribute)

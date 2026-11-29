@@ -540,7 +540,12 @@
               <tr>
                 <td><code>loading</code></td>
                 <td><code>Ref&lt;boolean&gt;</code></td>
-                <td>Form-level loading flag. The library does not toggle this — your submit flow does.</td>
+                <td>Form-level loading flag. Only <code>submit()</code> toggles it; without <code>submit()</code> your own flow does.</td>
+              </tr>
+              <tr>
+                <td><code>submit(send, { onError? })</code></td>
+                <td><code>(() =&gt; Promise&lt;R&gt;, SubmitOptions?) =&gt; Promise&lt;R | undefined&gt;</code></td>
+                <td>Opt-in sequence: skip while <code>loading</code>, <code>clearErrors()</code>, <code>validateAll()</code>, <code>validateAllAsync()</code> with <code>loading</code> on, then <code>send()</code>. Resolves with the result of <code>send()</code>, or <code>undefined</code> when validation failed, it was skipped, or <code>onError</code> handled a rejection. Without <code>onError</code> a rejection makes it reject.</td>
               </tr>
               <tr>
                 <td><code>fields</code></td>
@@ -737,6 +742,11 @@
                 <td>Return type of <code>useProvideForm</code> / <code>useForm</code> (members above).</td>
               </tr>
               <tr>
+                <td><code>SubmitOptions</code></td>
+                <td>main</td>
+                <td><code>{ onError?(reason) }</code>, the second argument of <code>submit</code>. <code>onError</code> may be async.</td>
+              </tr>
+              <tr>
                 <td><code>UseFieldOptions</code></td>
                 <td>main</td>
                 <td><code>{ attribute, modelValue, validators? }</code> passed to <code>useField</code> (table above).</td>
@@ -838,7 +848,7 @@
           The minimal setup: <code>useProvideForm()</code> at the form root, your own
           widget that calls <code>useField</code> for each input, and validators from
           <code>rules.*</code>. No <code>&lt;Form&gt;</code> component — you own the
-          submit flow.
+          submit flow, or opt in to <a href="#submit-helper"><code>form.submit()</code></a>.
         </p>
         <ExampleFrame
           file="BasicExample.vue"
@@ -945,14 +955,37 @@
         <p>
           The form context is a plain object. You drive it manually:
           <code>validateAll()</code>, <code>clearErrors()</code>,
-          <code>setFieldErrors</code>, <code>setFormErrors</code>. No magic submit
-          flow — your code calls these in whatever order makes sense.
+          <code>setFieldErrors</code>, <code>setFormErrors</code>. Nothing validates
+          or sends behind your back: your code calls these in whatever order makes sense,
+          or opts in to <a href="#submit-helper"><code>submit()</code></a> for the usual order.
         </p>
         <ExampleFrame
           file="FormContextExample.vue"
           :source="formContextSource"
         >
           <FormContextExample />
+        </ExampleFrame>
+      </section>
+
+      <section
+        id="submit-helper"
+        class="demo-section"
+      >
+        <h2>Submit helper (opt-in)</h2>
+        <p>
+          <code>form.submit(send, { onError })</code> is the sequence most forms repeat:
+          return at once while <code>loading</code> is on (double-click guard), clear the last
+          errors, <code>validateAll()</code>, <code>validateAllAsync()</code>, turn
+          <code>loading</code> on, call <code>send</code>, and hand a rejection to
+          <code>onError</code>. It resolves with what <code>send</code> returned, or
+          <code>undefined</code> when nothing was sent. It is opt-in: a form that never calls it
+          behaves exactly as before.
+        </p>
+        <ExampleFrame
+          file="SubmitHelperExample.vue"
+          :source="submitHelperSource"
+        >
+          <SubmitHelperExample />
         </ExampleFrame>
       </section>
 
@@ -1245,6 +1278,7 @@ import AsyncValidatorExample from './examples/AsyncValidatorExample.vue'
 import DynamicRulesExample from './examples/DynamicRulesExample.vue'
 import I18nExample from './examples/I18nExample.vue'
 import FormContextExample from './examples/FormContextExample.vue'
+import SubmitHelperExample from './examples/SubmitHelperExample.vue'
 import ServerErrorsExample from './examples/ServerErrorsExample.vue'
 import ArrayFieldsExample from './examples/ArrayFieldsExample.vue'
 import ServerSchemaExample from './examples/ServerSchemaExample.vue'
@@ -1262,6 +1296,7 @@ import asyncSource from './examples/AsyncValidatorExample.vue?raw'
 import dynamicRulesSource from './examples/DynamicRulesExample.vue?raw'
 import i18nSource from './examples/I18nExample.vue?raw'
 import formContextSource from './examples/FormContextExample.vue?raw'
+import submitHelperSource from './examples/SubmitHelperExample.vue?raw'
 import serverErrorsSource from './examples/ServerErrorsExample.vue?raw'
 import arraySource from './examples/ArrayFieldsExample.vue?raw'
 import schemaSource from './examples/ServerSchemaExample.vue?raw'
@@ -1416,6 +1451,7 @@ const navGroups = [
     label: 'Form orchestration',
     items: [
       { id: 'form-context', label: 'FormContext API' },
+      { id: 'submit-helper', label: 'Submit helper' },
       { id: 'server-errors', label: 'Server errors (422)' },
       { id: 'array-fields', label: 'Array fields' },
       { id: 'server-schema', label: 'Server schemas' },

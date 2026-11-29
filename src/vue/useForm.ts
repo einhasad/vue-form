@@ -6,6 +6,10 @@ import type { FieldError, FieldHandle, Validator } from '../headless/types'
 // Module-private — never exported. Outside callers cannot bypass useForm/useFormOptional/useProvideForm.
 const FORM_KEY: InjectionKey<FormContext> = Symbol('vue-form')
 
+export interface SubmitOptions {
+  onError?(reason: unknown): void | Promise<void>
+}
+
 export interface FormContext {
   register(h: FieldHandle): void
   unregister(h: FieldHandle): void
@@ -26,6 +30,8 @@ export interface FormContext {
 
   formErrors: Ref<FieldError[]>
   loading: Ref<boolean>
+
+  submit<R>(send: () => Promise<R>, options?: SubmitOptions): Promise<R | undefined>
 }
 
 export function useProvideForm(): FormContext {
@@ -75,6 +81,26 @@ export function useProvideForm(): FormContext {
 
     formErrors,
     loading,
+
+    // Opt-in: the sequence every consumer wrote by hand. `loading` is on from
+    // the async validation, not only around `send`, so a second click that
+    // lands while validators are still running cannot start a second request.
+    async submit(send, options = {}) {
+      if (loading.value) return undefined
+      ctx.clearErrors()
+      if (!form.validateAll()) return undefined
+      loading.value = true
+      try {
+        if (!(await form.validateAllAsync())) return undefined
+        return await send()
+      } catch (reason) {
+        if (!options.onError) throw reason
+        await options.onError(reason)
+      } finally {
+        loading.value = false
+      }
+      return undefined
+    },
   }
 
   provide(FORM_KEY, ctx)

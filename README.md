@@ -53,33 +53,28 @@ async function send(payload: typeof data.value): Promise<unknown> {
   return r.json()
 }
 
-// You own the submit flow: validate, send, translate errors.
-async function onSubmit() {
-  // Server errors stay on a field until its value changes, so clear the last
-  // submit's errors first or validateAll() keeps failing on them.
-  formCtx.clearErrors()
-  if (!formCtx.validateAll()) return
-  if (!(await formCtx.validateAllAsync())) return
-  loading.value = true
-  try {
-    await send(data.value)
-  } catch (raw) {
-    const r = raw as ApiFailure
-    const result = r.response?.data?.result
-    if (r.response?.status === 422 && Array.isArray(result)) {
-      const unmatched: FieldError[] = []
-      for (const e of result) {
-        if (!formCtx.setFieldErrors(e.field, [{ message: e.message }])) {
-          unmatched.push({ message: `${e.field}: ${e.message}` })
-        }
+// Translating a failure into errors is yours: the library never looks inside it.
+function onError(raw: unknown) {
+  const r = raw as ApiFailure
+  const result = r.response?.data?.result
+  if (r.response?.status === 422 && Array.isArray(result)) {
+    const unmatched: FieldError[] = []
+    for (const e of result) {
+      if (!formCtx.setFieldErrors(e.field, [{ message: e.message }])) {
+        unmatched.push({ message: `${e.field}: ${e.message}` })
       }
-      formCtx.setFormErrors(unmatched)
-    } else {
-      formCtx.setFormErrors([{ message: 'Submit failed' }])
     }
-  } finally {
-    loading.value = false
+    formCtx.setFormErrors(unmatched)
+  } else {
+    formCtx.setFormErrors([{ message: 'Submit failed' }])
   }
+}
+
+// submit() is opt-in: it clears the last errors, validates, toggles `loading`
+// and calls send. Write the sequence yourself if you need another order.
+const saved = ref<unknown>()
+async function onSubmit() {
+  saved.value = await formCtx.submit(() => send(data.value), { onError })
 }
 </script>
 
@@ -103,6 +98,7 @@ async function onSubmit() {
     </ul>
 
     <button type="submit" :disabled="loading">Save</button>
+    <p v-if="saved" role="status">Saved.</p>
   </form>
 </template>
 ```
@@ -218,7 +214,8 @@ function onInput(event: Event) {
 | `getField(attribute)` | The registered `FieldHandle`, or `undefined`. |
 | `fields` | `Ref<FieldHandle[]>` — reactive list of registered fields. |
 | `formErrors` | `Ref<FieldError[]>` — form-level errors. |
-| `loading` | `Ref<boolean>` — a flag for your submit flow. The library never sets it. |
+| `loading` | `Ref<boolean>` — a flag for your submit flow. Only `submit()` sets it; if you do not call `submit()`, the library never touches it. |
+| `submit(send, { onError? })` | Opt-in submit sequence; resolves with what `send()` resolved, or `undefined`. See [Submit helper](#submit-helper-opt-in). |
 | `register(handle)` / `unregister(handle)` | Called by `useField`. Use them only to register a custom `FieldHandle` implementation. `register` on a handle that is already registered keeps its position and re-matches the pattern validators (call it after changing `handle.attribute`); `unregister` takes the pattern validators back. |
 
 Removing or replacing validators does not re-validate; current errors stay until the next validation.
@@ -227,12 +224,40 @@ Removing or replacing validators does not re-validate; current errors stay until
 
 **Disabled and hidden fields.** Every mounted field is validated, whether its control is disabled or hidden with CSS. Unmount it with `v-if`, or clear its rules with `setFieldValidators(attribute, [])`.
 
+### Submit helper (opt-in)
+
+The library has no hidden submit flow: nothing validates or sends unless your code says so. `formCtx.submit(send, options?)` is the usual sequence in one call, for when you do not need another order:
+
+```ts
+const saved = await formCtx.submit(() => api.createUser(data.value), {
+  onError(reason) {
+    // translate the failure into setFieldErrors / setFormErrors
+  },
+})
+if (saved) router.push(`/users/${saved.id}`)
+```
+
+`submit<R>(send: () => Promise<R>, options?: SubmitOptions): Promise<R | undefined>` does, in order:
+
+1. While `loading` is `true` it returns `undefined` at once and changes nothing (double-click guard).
+2. `clearErrors()`.
+3. `validateAll()`. On errors it resolves `undefined`; `loading` stays `false`.
+4. Sets `loading` to `true` and awaits `validateAllAsync()`. On errors it resolves `undefined`.
+5. Calls `send()` and resolves with its result.
+6. A rejection of `send()` (or of an async validator) goes to `options.onError(reason)`, and `submit` resolves `undefined`. Without `onError` the rejection is not swallowed: `submit` rejects with it. `onError` may be async; if it throws, `submit` rejects with what it threw.
+7. `loading` is `false` again when `submit` settles, also after an error.
+
+- `send` runs after the async validation, so not in the same tick as the `submit()` call.
+- `undefined` means "nothing was sent" or "`onError` handled it". If your `send()` resolves with `undefined` itself you cannot tell them apart: resolve with a value, or do the success work inside `send`.
+- `SubmitOptions` is `{ onError?(reason: unknown): void | Promise<void> }`.
+- Writing the sequence yourself stays fully supported: `clearErrors()`, `validateAll()`, `validateAllAsync()`, your request, `setFieldErrors` / `setFormErrors`, with `loading` as your own flag.
+
 ### Async validators
 
 A validator may return a `Promise`.
 
 - The **sync pass** — `onBlur`, `validate()`, `validateAll()` — calls every validator, async ones included (so a network check starts on blur), but ignores their Promise results and swallows their rejections. Async errors never appear from the sync pass.
-- **`validateAsync()` / `validateAllAsync()`** await every validator and apply the async errors. Call `validateAllAsync()` in your submit flow. If the value changes while they run, the stale result is discarded and validation runs again for the current value.
+- **`validateAsync()` / `validateAllAsync()`** await every validator and apply the async errors. Call `validateAllAsync()` in your submit flow (`submit()` does). If the value changes while they run, the stale result is discarded and validation runs again for the current value.
 - A validator that rejects makes `validateAsync()` / `validateAllAsync()` reject. Catch network failures inside the validator and return an error or `undefined`.
 
 ### Validator factories (`rules`)
@@ -651,7 +676,7 @@ The **[live demo](https://einhasad.github.io/vue-form/)** is a single page built
 
 - **Getting started** — basic form, full API reference.
 - **Validation** — every validator factory, async validators, dynamic rules, i18n / strings.
-- **Form orchestration** — `FormContext` API, server errors (422), array fields, server-driven schemas.
+- **Form orchestration** — `FormContext` API, the opt-in submit helper, server errors (422), array fields, server-driven schemas.
 - **Adapters & patterns** — custom widget, field without a form, headless subpath, Ant Design adapter.
 - **Real-world** — an "add vehicle" form twice: with in-process mock services, and with real `fetch()` calls intercepted by [MSW v2](https://mswjs.io/) (schema from `GET /api/validation/schema/vehicle`, 422 envelopes mapped to per-field errors, including nested `parts.0.sku`). Both render an event log of the lifecycle (`request` / `response` / `field-error` / `validator` / …).
 

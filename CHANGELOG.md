@@ -4,6 +4,7 @@
 
 ### Added
 
+- `FormContext.submit(send, { onError? })`: an opt-in submit sequence. It returns at once while `loading` is `true`, clears errors, runs `validateAll()` then `validateAllAsync()`, keeps `loading` `true` from the async validation until `send()` settles, resolves with the result of `send()` (or `undefined` when nothing was sent), and hands a rejection to `onError` (without `onError` it rejects). Type `SubmitOptions`. Nothing changes for code that does not call it; the README and demo no longer say "no magic submit flow" but describe the helper as opt-in.
 - `useField({ attribute })` accepts a ref, a computed or a getter (`MaybeRefOrGetter<string>`). When the attribute changes the field re-registers: `getField` / `setFieldErrors` find it under the new attribute at once, its position in `fields` and its errors are kept, and pattern validators are re-matched. This fixes nested rows with a stable `:key` and an index-based attribute: after a row delete, a server error for a shifted row (`parts.0.sku`) matched no field. A plain string is read once, as before.
 - `useFieldArray(list, { key? })`: rows for `v-for` as `{ key, index, row }` with a `key` that stays with the row object through deletes, inserts and reordering, so index-based attributes can be combined with stable keys without adding an id to your data. Types `FieldArrayRow` and `UseFieldArrayOptions`.
 - `Form.register(handle)` / `FormContext.register(handle)` on a handle that is already registered keeps its position and re-matches the pattern validators for its current `attribute` (it used to add a second entry).
@@ -13,6 +14,7 @@
 
 ### Changed
 
+- `FormContext` has a new required member `submit`. Calling code needs no change. **What to do:** hand-written `FormContext` objects (test doubles, mocks) must add it.
 - `Form.unregister(handle)` / `FormContext.unregister(handle)` removes the validators that patterns added to the handle, so a handle registered again gets each pattern validator once; before, every re-registration added another copy and duplicated the errors. **What to do:** if a field must keep a pattern's rules after `unregister`, add them to the field itself with `addValidator`.
 - `FormField` (`./ant-design`) follows its `attribute` prop: when it changes, the field re-registers under the new attribute (it was read once at mount). `field.id` does not change. **What to do:** nothing; rows keyed by a stable id now keep matching server errors after a row delete.
 - `FormField` (`./ant-design`) reads its `validators` prop at each validation instead of once at mount, so replacing the array takes effect. Validators set with `setFieldValidators` still replace the prop. **What to do:** nothing, unless you relied on later values of `:validators` being ignored; then pass a constant array.

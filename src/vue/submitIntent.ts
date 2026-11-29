@@ -25,6 +25,13 @@ const pressedSubmitControl = (event: Event): Element | undefined => {
 
 const PRESS_END_EVENTS = ['pointerup', 'pointercancel']
 
+// A mouse blurs the focused field on pointerdown. Touch and pen blur it later:
+// the compat mousedown that moves focus comes after pointerup, in another
+// task, so their pointerup is too early to end the intent. The click or
+// focusin that follows ends it.
+const fieldBlurStillFollows = (pressEnd: Event): boolean =>
+  pressEnd.type === 'pointerup' && (pressEnd as PointerEvent).pointerType !== 'mouse'
+
 // A press released outside the button fires no click and may end outside the
 // form, so the end of the press is watched on the document. The click, when
 // there is one, comes after pointerup: the callback runs after the current task.
@@ -33,8 +40,9 @@ const afterPressEnds = (page: Document, callback: () => void): (() => void) => {
   const stopListening = () => {
     for (const type of PRESS_END_EVENTS) page.removeEventListener(type, onPressEnd, true)
   }
-  const onPressEnd = () => {
+  const onPressEnd = (pressEnd: Event) => {
     stopListening()
+    if (fieldBlurStillFollows(pressEnd)) return
     deferred = setTimeout(callback)
   }
   for (const type of PRESS_END_EVENTS) page.addEventListener(type, onPressEnd, true)

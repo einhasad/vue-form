@@ -5,6 +5,10 @@ import { useProvideForm, type FormContext } from '../../src/vue/useForm'
 import { useField, type UseFieldOptions, type UseFieldReturn } from '../../src/vue/useField'
 import * as rules from '../../src/headless/rules'
 
+// jsdom has no PointerEvent constructor: a plain event that carries the pointerType a browser sets.
+const pointerEvent = (type: string, pointerType: string): Event =>
+  Object.assign(new Event(type, { bubbles: true }), { pointerType })
+
 function mountForm(validateOn?: UseFieldOptions['validateOn']) {
   const model = ref('')
   let ctx!: FormContext
@@ -43,7 +47,9 @@ function mountForm(validateOn?: UseFieldOptions['validateOn']) {
   const wrapper = mount(Host, { attachTo: document.body })
   const fire = (selector: string, type: string) =>
     wrapper.find(selector).element.dispatchEvent(new Event(type, { bubbles: true }))
-  return { ctx, api, model, wrapper, fire }
+  const firePointer = (selector: string, type: string, pointerType: string) =>
+    wrapper.find(selector).element.dispatchEvent(pointerEvent(type, pointerType))
+  return { ctx, api, model, wrapper, fire, firePointer }
 }
 
 describe('submit intent', () => {
@@ -136,7 +142,7 @@ describe('submit intent', () => {
   })
 })
 
-describe('submit intent: a press that ends without a click', () => {
+describe('submit intent: a mouse press that ends without a click', () => {
   beforeEach(() => {
     vi.useFakeTimers()
   })
@@ -145,13 +151,14 @@ describe('submit intent: a press that ends without a click', () => {
     vi.useRealTimers()
   })
 
-  const endPressOutsideTheForm = (type: string) => document.body.dispatchEvent(new Event(type, { bubbles: true }))
+  const endPressOutsideTheForm = (type: string, pointerType = 'mouse') =>
+    document.body.dispatchEvent(pointerEvent(type, pointerType))
 
   it.each(['pointerup', 'pointercancel'])(
     '%s outside the button releases the intent, so the next blur validates again',
     async (type) => {
-      const { ctx, api, wrapper, fire } = mountForm()
-      fire('.save', 'pointerdown')
+      const { ctx, api, wrapper, firePointer } = mountForm()
+      firePointer('.save', 'pointerdown', 'mouse')
       endPressOutsideTheForm(type)
       vi.runAllTimers()
       expect(ctx.submitIntent.value).toBe(false)
@@ -163,12 +170,12 @@ describe('submit intent: a press that ends without a click', () => {
   )
 
   it('the release is deferred: the click that follows pointerup still sees the intent', () => {
-    const { ctx, wrapper, fire } = mountForm()
+    const { ctx, wrapper, fire, firePointer } = mountForm()
     let seenByClick: boolean | undefined
     document.addEventListener('click', () => (seenByClick = ctx.submitIntent.value), { capture: true, once: true })
 
-    fire('.save', 'pointerdown')
-    fire('.save', 'pointerup')
+    firePointer('.save', 'pointerdown', 'mouse')
+    firePointer('.save', 'pointerup', 'mouse')
     expect(ctx.submitIntent.value).toBe(true)
     fire('.save', 'click')
     expect(seenByClick).toBe(true)
@@ -180,18 +187,18 @@ describe('submit intent: a press that ends without a click', () => {
   })
 
   it('a new press that starts before the deferred release keeps its intent', () => {
-    const { ctx, wrapper, fire } = mountForm()
-    fire('.save', 'pointerdown')
+    const { ctx, wrapper, firePointer } = mountForm()
+    firePointer('.save', 'pointerdown', 'mouse')
     endPressOutsideTheForm('pointerup')
-    fire('.save', 'pointerdown')
+    firePointer('.save', 'pointerdown', 'mouse')
     vi.runAllTimers()
     expect(ctx.submitIntent.value).toBe(true)
     wrapper.unmount()
   })
 
   it('a pointerup that belongs to no submit press changes nothing', () => {
-    const { ctx, wrapper, fire } = mountForm()
-    fire('.cancel', 'pointerdown')
+    const { ctx, wrapper, firePointer } = mountForm()
+    firePointer('.cancel', 'pointerdown', 'mouse')
     ctx.submitIntent.value = true
     endPressOutsideTheForm('pointerup')
     vi.runAllTimers()
@@ -199,16 +206,16 @@ describe('submit intent: a press that ends without a click', () => {
     wrapper.unmount()
   })
 
-  it('listens on the document only while a submit press lasts', () => {
+  it.each(['mouse', 'touch'])('listens on the document only while a submit press lasts (%s)', (pointerType) => {
     const added = vi.spyOn(document, 'addEventListener')
     const removed = vi.spyOn(document, 'removeEventListener')
     const listeners = (calls: unknown[][]) => calls.map(([type, listener, capture]) => ({ type, listener, capture }))
-    const { wrapper, fire } = mountForm()
+    const { wrapper, fire, firePointer } = mountForm()
 
-    fire('.cancel', 'pointerdown')
+    firePointer('.cancel', 'pointerdown', pointerType)
     expect(added).not.toHaveBeenCalled()
 
-    fire('.save', 'pointerdown')
+    firePointer('.save', 'pointerdown', pointerType)
     expect(added.mock.calls.map(([type]) => type)).toEqual(['pointerup', 'pointercancel'])
     expect(removed).not.toHaveBeenCalled()
     fire('.save', 'click')
@@ -216,9 +223,82 @@ describe('submit intent: a press that ends without a click', () => {
 
     added.mockClear()
     removed.mockClear()
-    fire('.save', 'pointerdown')
-    endPressOutsideTheForm('pointerup')
+    firePointer('.save', 'pointerdown', pointerType)
+    endPressOutsideTheForm('pointerup', pointerType)
     expect(listeners(removed.mock.calls)).toEqual(listeners(added.mock.calls))
+    wrapper.unmount()
+  })
+})
+
+// Touch and pen: the browser sends pointerup first and the compat mousedown,
+// which moves focus and blurs the field, in a later task.
+describe('submit intent: touch and pen', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it.each(['touch', 'pen'])(
+    'a %s tap: the field blurs after pointerup and after pending timers, and that blur does not validate',
+    async (pointerType) => {
+      const { ctx, api, wrapper, fire, firePointer } = mountForm()
+      firePointer('.save', 'pointerdown', pointerType)
+      firePointer('.save', 'pointerup', pointerType)
+      vi.runAllTimers()
+
+      await wrapper.find('.name').trigger('blur')
+      expect(api.errors.value).toEqual([])
+      expect(ctx.submitIntent.value).toBe(true)
+
+      fire('.save', 'click')
+      expect(ctx.submitIntent.value).toBe(false)
+      wrapper.unmount()
+    },
+  )
+
+  it('a tap that moves focus to the button is released by that focusin, after the blur', async () => {
+    const { ctx, api, wrapper, fire, firePointer } = mountForm()
+    firePointer('.save', 'pointerdown', 'touch')
+    firePointer('.save', 'pointerup', 'touch')
+    vi.runAllTimers()
+
+    await wrapper.find('.name').trigger('blur')
+    fire('.save', 'focusin')
+    expect(api.errors.value).toEqual([])
+    expect(ctx.submitIntent.value).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('a pointerup of an unknown pointer type is handled like touch', () => {
+    const { ctx, wrapper, firePointer } = mountForm()
+    firePointer('.save', 'pointerdown', '')
+    firePointer('.save', 'pointerup', '')
+    vi.runAllTimers()
+    expect(ctx.submitIntent.value).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('a touch press that ends with pointerup and no click keeps the intent until the next press in the form', () => {
+    const { ctx, wrapper, firePointer } = mountForm()
+    firePointer('.save', 'pointerdown', 'touch')
+    document.body.dispatchEvent(pointerEvent('pointerup', 'touch'))
+    vi.runAllTimers()
+    expect(ctx.submitIntent.value).toBe(true)
+
+    firePointer('.other', 'pointerdown', 'touch')
+    expect(ctx.submitIntent.value).toBe(false)
+    wrapper.unmount()
+  })
+
+  it.each(['touch', 'pen'])('a cancelled %s press is released', (pointerType) => {
+    const { ctx, wrapper, firePointer } = mountForm()
+    firePointer('.save', 'pointerdown', pointerType)
+    document.body.dispatchEvent(pointerEvent('pointercancel', pointerType))
+    expect(ctx.submitIntent.value).toBe(true)
+    vi.runAllTimers()
+    expect(ctx.submitIntent.value).toBe(false)
     wrapper.unmount()
   })
 })

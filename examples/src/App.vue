@@ -570,7 +570,7 @@
               <tr>
                 <td><code>submitIntentListeners</code></td>
                 <td><code>SubmitIntentListeners</code></td>
-                <td><code>{ onPointerdownCapture, onClickCapture, onFocusin }</code> for <code>v-bind</code> on the form element: on for a <code>pointerdown</code> on an enabled submit button or input, off on the next <code>click</code> or <code>focusin</code>, and after a <code>pointerup</code> / <code>pointercancel</code> anywhere in the document when the press ends without a click.</td>
+                <td><code>{ onPointerdownCapture, onClickCapture, onFocusin }</code> for <code>v-bind</code> on the form element: on for a <code>pointerdown</code> on an enabled submit button or input, off on the next <code>click</code> or <code>focusin</code>. A mouse press released outside the button is also released by <code>pointerup</code> anywhere in the document, a cancelled press by <code>pointercancel</code>. Touch and pen wait for the <code>click</code> or <code>focusin</code> that follows, because a tap blurs the field only after <code>pointerup</code>.</td>
               </tr>
               <tr>
                 <td><code>fields</code></td>

@@ -280,6 +280,18 @@ describe('submit intent: touch and pen', () => {
     wrapper.unmount()
   })
 
+  it('a plain pointerup event without a pointerType does not release either, a click does', () => {
+    const { ctx, wrapper, fire } = mountForm()
+    fire('.save', 'pointerdown')
+    fire('.save', 'pointerup')
+    vi.runAllTimers()
+    expect(ctx.submitIntent.value).toBe(true)
+
+    fire('.save', 'click')
+    expect(ctx.submitIntent.value).toBe(false)
+    wrapper.unmount()
+  })
+
   it('a touch press that ends with pointerup and no click keeps the intent until the next press in the form', () => {
     const { ctx, wrapper, firePointer } = mountForm()
     firePointer('.save', 'pointerdown', 'touch')

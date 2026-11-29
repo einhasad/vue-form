@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { defineComponent, h, nextTick, ref, type PropType } from 'vue'
 import { mount } from '@vue/test-utils'
 import { useProvideForm, type FormContext } from '../../src/vue/useForm'
@@ -133,6 +133,93 @@ describe('submit intent', () => {
     })
     mount(Standalone)
     expect(api.onBlur().map((e) => e.key)).toEqual(['required'])
+  })
+})
+
+describe('submit intent: a press that ends without a click', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.useRealTimers()
+  })
+
+  const endPressOutsideTheForm = (type: string) => document.body.dispatchEvent(new Event(type, { bubbles: true }))
+
+  it.each(['pointerup', 'pointercancel'])(
+    '%s outside the button releases the intent, so the next blur validates again',
+    async (type) => {
+      const { ctx, api, wrapper, fire } = mountForm()
+      fire('.save', 'pointerdown')
+      endPressOutsideTheForm(type)
+      vi.runAllTimers()
+      expect(ctx.submitIntent.value).toBe(false)
+
+      await wrapper.find('.name').trigger('blur')
+      expect(api.errors.value.map((e) => e.key)).toEqual(['required'])
+      wrapper.unmount()
+    },
+  )
+
+  it('the release is deferred: the click that follows pointerup still sees the intent', () => {
+    const { ctx, wrapper, fire } = mountForm()
+    let seenByClick: boolean | undefined
+    document.addEventListener('click', () => (seenByClick = ctx.submitIntent.value), { capture: true, once: true })
+
+    fire('.save', 'pointerdown')
+    fire('.save', 'pointerup')
+    expect(ctx.submitIntent.value).toBe(true)
+    fire('.save', 'click')
+    expect(seenByClick).toBe(true)
+    expect(ctx.submitIntent.value).toBe(false)
+
+    vi.runAllTimers()
+    expect(ctx.submitIntent.value).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('a new press that starts before the deferred release keeps its intent', () => {
+    const { ctx, wrapper, fire } = mountForm()
+    fire('.save', 'pointerdown')
+    endPressOutsideTheForm('pointerup')
+    fire('.save', 'pointerdown')
+    vi.runAllTimers()
+    expect(ctx.submitIntent.value).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('a pointerup that belongs to no submit press changes nothing', () => {
+    const { ctx, wrapper, fire } = mountForm()
+    fire('.cancel', 'pointerdown')
+    ctx.submitIntent.value = true
+    endPressOutsideTheForm('pointerup')
+    vi.runAllTimers()
+    expect(ctx.submitIntent.value).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('listens on the document only while a submit press lasts', () => {
+    const added = vi.spyOn(document, 'addEventListener')
+    const removed = vi.spyOn(document, 'removeEventListener')
+    const listeners = (calls: unknown[][]) => calls.map(([type, listener, capture]) => ({ type, listener, capture }))
+    const { wrapper, fire } = mountForm()
+
+    fire('.cancel', 'pointerdown')
+    expect(added).not.toHaveBeenCalled()
+
+    fire('.save', 'pointerdown')
+    expect(added.mock.calls.map(([type]) => type)).toEqual(['pointerup', 'pointercancel'])
+    expect(removed).not.toHaveBeenCalled()
+    fire('.save', 'click')
+    expect(listeners(removed.mock.calls)).toEqual(listeners(added.mock.calls))
+
+    added.mockClear()
+    removed.mockClear()
+    fire('.save', 'pointerdown')
+    endPressOutsideTheForm('pointerup')
+    expect(listeners(removed.mock.calls)).toEqual(listeners(added.mock.calls))
+    wrapper.unmount()
   })
 })
 

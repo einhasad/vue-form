@@ -299,9 +299,10 @@ Opt in by binding the listeners on the element that contains the fields and the 
 
 - `submitIntent` turns `true` on `pointerdown` on an enabled submit control: `<button>` without `type` or with `type="submit"`, `<input type="submit">`, `<input type="image">`, or anything inside one. A press anywhere else turns it `false`.
 - It turns `false` again on the next `click` or `focusin` inside the element, and when `submit()` is called.
+- A press that ends without a click (the pointer is released outside the button, or the browser cancels it) turns it `false` too: after such a press, `pointerup` / `pointercancel` anywhere in the document releases it. The release waits until the current task is over, so a click that does follow still finds the flag on.
 - Only `onBlur()` is affected. `validate()`, `validateAll()` and re-validation of fields that already show errors work as always.
 - Without the listeners nothing changes: the flag stays `false`.
-- For a submit control the listeners cannot see (a clickable element that is not a button, a button outside the form), set `formCtx.submitIntent.value = true` in its `pointerdown` handler yourself.
+- For a submit control the listeners cannot see (a clickable element that is not a button, a button outside the form), set `formCtx.submitIntent.value = true` in its `pointerdown` handler yourself. A flag you set yourself is released by `click` or `focusin` inside the element and by `submit()`, not by `pointerup`; when the press may end elsewhere, set it back to `false` yourself.
 
 ### Async validators
 

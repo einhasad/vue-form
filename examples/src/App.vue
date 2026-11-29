@@ -570,7 +570,7 @@
               <tr>
                 <td><code>submitIntentListeners</code></td>
                 <td><code>SubmitIntentListeners</code></td>
-                <td><code>{ onPointerdownCapture, onClickCapture, onFocusin }</code> for <code>v-bind</code> on the form element: on for a <code>pointerdown</code> on an enabled submit button or input, off on the next <code>click</code> or <code>focusin</code>.</td>
+                <td><code>{ onPointerdownCapture, onClickCapture, onFocusin }</code> for <code>v-bind</code> on the form element: on for a <code>pointerdown</code> on an enabled submit button or input, off on the next <code>click</code> or <code>focusin</code>, and after a <code>pointerup</code> / <code>pointercancel</code> anywhere in the document when the press ends without a click.</td>
               </tr>
               <tr>
                 <td><code>fields</code></td>

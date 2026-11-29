@@ -112,6 +112,21 @@ describe('useField: reactive validators', () => {
     expect(api.validate().map((e) => e.key)).toEqual(['schema'])
   })
 
+  it('removeValidator on the field handle removes a validator that comes from the ref or getter', () => {
+    const required = rules.required('Name')
+    const short = rules.minLen(3, 'Name')
+    const active = ref<Validator[]>([required, short])
+    const { api, ctx, model } = mountField(active)
+    ctx.getField('name')!.removeValidator?.(required)
+    expect(api.validate()).toEqual([])
+
+    model.value = 'ab'
+    expect(api.validate().map((e) => e.key)).toEqual(['minLen'])
+    active.value = [short, required]
+    model.value = ''
+    expect(api.validate()).toEqual([])
+  })
+
   it('a plain array is still read once', () => {
     const list: Validator[] = []
     const { api } = mountField(list)

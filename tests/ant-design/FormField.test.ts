@@ -164,6 +164,23 @@ describe('ant-design FormField', () => {
     expect(ctxHolder.ctx.validateAll()).toBe(true)
   })
 
+  it('removeValidator on the registered field removes a validator passed in the validators prop, as in 0.4.0', async () => {
+    const required = rules.required('A')
+    const rerender = ref(0)
+    const { ctxHolder } = mountWithForm(() => () =>
+      h(FormField, { modelValue: '', attribute: 'a', label: `A ${rerender.value}`, validators: [required] }),
+    )
+    expect(ctxHolder.ctx.validateAll()).toBe(false)
+
+    ctxHolder.ctx.clearErrors()
+    ctxHolder.ctx.getField('a')!.removeValidator?.(required)
+    expect(ctxHolder.ctx.validateAll()).toBe(true)
+
+    rerender.value++
+    await nextTick()
+    expect(ctxHolder.ctx.validateAll()).toBe(true)
+  })
+
   it('follows a changed attribute prop: the form finds the field under the new attribute and the id stays', async () => {
     const index = ref(1)
     let slotField!: FormFieldBinding

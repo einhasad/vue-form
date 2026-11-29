@@ -437,6 +437,7 @@ A getter that returns `undefined` means no validators, so `validators: () => pro
 - Changing the rules does not validate by itself: errors already shown stay until the next validation (blur, model change, submit).
 - Validators added through the form (`addFieldValidator`, `addFieldValidatorsByPattern`) run after the ones from the ref or getter.
 - `formCtx.setFieldValidators(attribute, validators)` replaces everything. After it, a ref or getter passed to `useField` is no longer read.
+- `formCtx.getField(attribute)?.removeValidator?.(validator)` also works for a validator that comes from the ref or getter: that function is skipped from then on. It is matched by identity, so keep the validator in a variable; an array literal in a template creates new functions on every render.
 
 `uniqueIn` reads `siblings.value` on every validation, so give it a getter object when the rows array can be replaced. Vue unwraps refs in templates, so passing a `ref` or `computed` directly from the template hands `uniqueIn` a snapshot of the array:
 
@@ -508,7 +509,7 @@ No Vue import at runtime. Same `Form` / `Field` classes the Vue layer composes. 
 | `validateAsync()` | `(): Promise<FieldError[]>` | Awaits every validator; re-runs if `value` changed meanwhile. |
 | `setValidators(validators)` | `(Validator[]): void` | Replaces all validators; a getter passed to the constructor is no longer read. |
 | `addValidator(validator)` | `(Validator): void` | Appends one; it runs after the validators a getter returns. |
-| `removeValidator(validator)` | `(Validator): void` | Removes every occurrence of that function, except from what a getter returns. |
+| `removeValidator(validator)` | `(Validator): void` | Removes every occurrence of that function. When a getter returns it, it is skipped from then on, for as long as the getter returns that same function. |
 | `setErrors(errors)` | `(FieldError[]): void` | Replaces the errors; they stay through validation until `value` changes. |
 | `addError(error)` | `(FieldError): void` | Appends one error with the same lifetime. |
 | `clearErrors()` | `(): void` | Removes all errors. |

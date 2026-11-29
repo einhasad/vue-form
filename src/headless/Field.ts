@@ -7,6 +7,9 @@ export class Field implements FieldHandle {
   errors: FieldError[] = []
   private validators: Validator[]
   private liveValidators: (() => Validator[]) | undefined
+  // removeValidator cannot take a function out of what the getter returns, so
+  // it is remembered here and skipped for as long as the getter returns it.
+  private removedLiveValidators = new WeakSet<Validator>()
   private current: unknown
   private external: FieldError[] = []
   private externalValue: unknown
@@ -28,7 +31,9 @@ export class Field implements FieldHandle {
   }
 
   private activeValidators(): Validator[] {
-    return this.liveValidators ? [...this.liveValidators(), ...this.validators] : this.validators
+    if (!this.liveValidators) return this.validators
+    const live = this.liveValidators().filter((v) => !this.removedLiveValidators.has(v))
+    return [...live, ...this.validators]
   }
 
   get value(): unknown {
@@ -93,6 +98,7 @@ export class Field implements FieldHandle {
 
   removeValidator(v: Validator): void {
     this.validators = this.validators.filter((x) => x !== v)
+    this.removedLiveValidators.add(v)
   }
 
   setErrors(es: FieldError[]): void {

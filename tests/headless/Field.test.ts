@@ -258,10 +258,32 @@ describe('Field', () => {
       expect(f.validate()).toEqual([{ message: 'blank' }])
     })
 
-    it('removeValidator leaves the validators the getter returns', () => {
+    it('removeValidator also removes a validator the getter returns, for as long as the getter returns that function', () => {
+      let active: Validator[] = [blank, short]
+      const f = new Field('name', () => active, '')
+      f.removeValidator(blank)
+      expect(f.validate()).toEqual([{ message: 'short' }])
+
+      active = [short, blank]
+      expect(f.validate()).toEqual([{ message: 'short' }])
+
+      const sameRuleNewFunction: Validator = (v) => blank(v)
+      active = [sameRuleNewFunction]
+      expect(f.validate()).toEqual([{ message: 'blank' }])
+    })
+
+    it('a validator removed from the getter runs again once it is added back', () => {
       const f = new Field('name', () => [blank], '')
       f.removeValidator(blank)
+      expect(f.validate()).toEqual([])
+      f.addValidator(blank)
       expect(f.validate()).toEqual([{ message: 'blank' }])
+    })
+
+    it('validateAsync skips a validator removed from the getter', async () => {
+      const f = new Field('name', () => [blank, short], '')
+      f.removeValidator(short)
+      expect(await f.validateAsync()).toEqual([{ message: 'blank' }])
     })
 
     it('setValidators replaces everything and stops reading the getter', () => {

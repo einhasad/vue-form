@@ -157,7 +157,7 @@ Everything below is imported from `@einhasad-vue/vue-form` unless a subpath is n
 | `useForm()` | The `FormContext` from the nearest `useProvideForm` ancestor. Throws `errFormMissing` when there is none. |
 | `useFormOptional()` | The nearest `FormContext`, or `undefined` when there is no `useProvideForm` ancestor or when called outside `setup()`. Never throws or warns — for widgets that also work outside a form. |
 | `useFormLoading()` | `Ref<boolean>`: the `loading` ref of the nearest form, or a ref that is `false` when there is no form (or outside `setup()`). Never throws or warns — for a Save button or spinner that is also rendered outside forms. |
-| `useField({ attribute, modelValue, validators? })` | `UseFieldReturn`: `{ errors, isInvalid, firstError, validate, validateAsync, onBlur }`. Registers with the nearest form on mount, unregisters on unmount. |
+| `useField({ attribute, modelValue, validators?, validateOn? })` | `UseFieldReturn`: `{ errors, isInvalid, firstError, validate, validateAsync, onBlur }`. Registers with the nearest form on mount, unregisters on unmount. |
 | `useFieldArray(list, { key? })` | `ComputedRef<FieldArrayRow<T>[]>`: `{ key, index, row }` per row, with a `key` that stays with the row. See [Array fields](#array-fields). |
 
 `useField` options (`UseFieldOptions`):

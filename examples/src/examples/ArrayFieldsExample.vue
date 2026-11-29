@@ -29,7 +29,8 @@ function removeRow(i: number) { parts.value.splice(i, 1) }
 // What a 422 handler does with { field: 'parts.<last>.sku', message }.
 function rejectLastRow() {
   const last = parts.value.length - 1
-  form.setFieldErrors(`parts.${last}.sku`, [{ message: `Server: SKU of row ${last + 1} is discontinued` }])
+  const sku = parts.value[last].sku || '(empty)'
+  form.setFieldErrors(`parts.${last}.sku`, [{ message: `Server: SKU ${sku} is discontinued` }])
 }
 
 function check() {

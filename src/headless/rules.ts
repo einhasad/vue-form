@@ -76,15 +76,32 @@ export interface DateRuleOptions {
 }
 
 const ISO_DATE =
-  /^(\d{4})-(\d{2})-(\d{2})(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})?)?$/
+  /^(\d{4})-(\d{2})-(\d{2})(T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})?)?$/
 
-// Date.parse rolls '2026-02-30' over into March; such a day is not a date here.
+// Date rolls '2026-02-30' over into March; such a day is not a date here.
+const isCalendarDay = (year: number, month: number, day: number): boolean => {
+  const calendar = new Date(0)
+  calendar.setUTCFullYear(year, month, day)
+  return calendar.getUTCMonth() === month && calendar.getUTCDate() === day
+}
+
+// setFullYear, not the Date constructor: the constructor moves years 0-99 into the 1900s.
+const localMidnight = (year: number, month: number, day: number): number => {
+  const date = new Date(0)
+  date.setFullYear(year, month, day)
+  date.setHours(0, 0, 0, 0)
+  return date.getTime()
+}
+
+// Date.parse reads date-only text as UTC midnight, while a date picker gives a
+// local Date: the same day would then differ by the timezone offset. Date-only
+// text is local midnight here, like a date-time without an offset.
 const parseIsoDate = (text: string): number => {
   const parts = ISO_DATE.exec(text)
   if (!parts) return NaN
-  const day = Number(parts[3])
-  const calendarDay = new Date(Date.UTC(Number(parts[1]), Number(parts[2]) - 1, day)).getUTCDate()
-  return calendarDay === day ? Date.parse(text) : NaN
+  const [year, month, day] = [Number(parts[1]), Number(parts[2]) - 1, Number(parts[3])]
+  if (!isCalendarDay(year, month, day)) return NaN
+  return parts[4] === undefined ? localMidnight(year, month, day) : Date.parse(text)
 }
 
 // No date library: Date, epoch milliseconds, ISO 8601 text and any object

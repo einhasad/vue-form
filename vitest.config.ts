@@ -7,6 +7,8 @@ export default defineConfig({
     globals: true,
     environment: 'jsdom',
     include: ['tests/**/*.test.ts'],
+    // A worker thread cannot change the timezone of its process; a fork can.
+    poolMatchGlobs: [['**/*.timezone.test.ts', 'forks']],
     coverage: {
       provider: 'v8',
       include: ['src/**'],

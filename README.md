@@ -349,8 +349,10 @@ The numeric rules `minNum`, `maxNum`, `between` and `integer` pass on non-numeri
 `minDate` / `maxDate` need no date library. The built-in parser reads:
 
 - a `Date`, and epoch milliseconds as a `number`;
-- ISO 8601 text: `2026-03-10`, `2026-03-10T14:30`, `2026-03-10T14:30:00.000Z`, `2026-03-10T14:30:00+02:00`. As with `Date`, a date without a time is UTC midnight and a date-time without an offset is local time, so compare like with like;
+- ISO 8601 text: `2026-03-10`, `2026-03-10T14:30`, `2026-03-10T14:30:00.000Z`, `2026-03-10T14:30:00+02:00`. Text without `Z` or an offset is local time, and a date without a time is **local midnight** of that day, the value a date picker gives for it. (`new Date('2026-03-10')` is UTC midnight instead; the rules do not follow it, or a picked day would miss its own bound by the timezone offset.);
 - any object whose `valueOf()` returns epoch milliseconds: dayjs, moment and luxon objects.
+
+A date-only bound is the first millisecond of that local day: `maxDate('2026-03-10')` accepts a `Date` at local midnight of March 10 and rejects March 10, 09:00. For values that carry a time of day, give the bound a time too, or pass the next day's `Date`.
 
 Everything else is not a date and **passes** (other text formats, numeric strings, a day that does not exist such as `2026-02-30`), the same way the numeric rules pass on non-numeric input. A bound that is empty or not a date also passes, so an unset "start" does not block "end".
 

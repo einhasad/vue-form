@@ -8,6 +8,7 @@ const entries = {
   index: resolve(__dirname, 'src/index.ts'),
   headless: resolve(__dirname, 'src/headless/index.ts'),
   'ant-design': resolve(__dirname, 'src/ant-design/index.ts'),
+  testing: resolve(__dirname, 'src/testing/index.ts'),
 }
 
 // One self-contained declaration file per entry (dist/<entry>.d.ts) plus a

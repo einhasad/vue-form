@@ -45,7 +45,10 @@ export interface FormContext {
   submitIntentListeners: SubmitIntentListeners
 }
 
-export function useProvideForm(): FormContext {
+// createFormContext / provideFormContext are not re-exported from the package
+// entry: applications go through useProvideForm. The ./testing host uses them
+// to hand out the context before anything is mounted.
+export function createFormContext(): FormContext {
   const form = new Form()
   const fields = ref<FieldHandle[]>([])
   const formErrors = ref<FieldError[]>([])
@@ -120,7 +123,16 @@ export function useProvideForm(): FormContext {
     submitIntentListeners,
   }
 
+  return ctx
+}
+
+export function provideFormContext(ctx: FormContext): void {
   provide(FORM_KEY, ctx)
+}
+
+export function useProvideForm(): FormContext {
+  const ctx = createFormContext()
+  provideFormContext(ctx)
   return ctx
 }
 

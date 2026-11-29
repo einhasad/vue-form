@@ -852,6 +852,11 @@
                 <td>Every message template key accepted by <code>setStrings</code>.</td>
               </tr>
               <tr>
+                <td><code>FormHost</code></td>
+                <td>/testing</td>
+                <td><code>{ host, form }</code> returned by <code>withForm</code>.</td>
+              </tr>
+              <tr>
                 <td><code>FormFieldBinding</code></td>
                 <td>/ant-design</td>
                 <td>The slot <code>field</code>: <code>value</code>, <code>onBlur</code>, <code>invalid</code>, <code>status</code>, <code>firstError</code>, <code>errors</code>, <code>id</code>, <code>errorId</code>.</td>
@@ -889,6 +894,10 @@
               <tr>
                 <td><code>{{ libName }}/headless</code></td>
                 <td>Pure TypeScript: the <code>Form</code> / <code>Field</code> classes (only exported here), <code>rules</code>, strings. No Vue import at runtime. For tests, server, non-Vue contexts.</td>
+              </tr>
+              <tr>
+                <td><code>{{ libName }}/testing</code></td>
+                <td><code>withForm(child)</code> for tests of widgets that call <code>useField</code> / <code>useForm</code>: returns <code>{ host, form }</code>, a host component that provides a form around <code>child</code> (props, listeners and slots pass through) and the <code>FormContext</code>. Imports only <code>vue</code>; mount the host with any test library.</td>
               </tr>
               <tr>
                 <td><code>{{ libName }}/ant-design</code></td>

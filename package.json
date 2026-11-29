@@ -1,7 +1,7 @@
 {
   "name": "@einhasad-vue/vue-form",
   "version": "0.4.0",
-  "description": "Fully headless Vue 3 form library. Composables and validator factories — bring your own UI. Framework-free Form/Field classes at the ./headless subpath; optional Ant Design Vue adapter at ./ant-design.",
+  "description": "Fully headless Vue 3 form library. Composables and validator factories — bring your own UI. Framework-free Form/Field classes at the ./headless subpath; optional Ant Design Vue adapter at ./ant-design; test helper at ./testing.",
   "author": "Dima Popov",
   "license": "MIT",
   "type": "module",
@@ -40,6 +40,16 @@
       "require": {
         "types": "./dist/ant-design.d.cts",
         "default": "./dist/ant-design.cjs"
+      }
+    },
+    "./testing": {
+      "import": {
+        "types": "./dist/testing.d.ts",
+        "default": "./dist/testing.mjs"
+      },
+      "require": {
+        "types": "./dist/testing.d.cts",
+        "default": "./dist/testing.cjs"
       }
     },
     "./package.json": "./package.json"

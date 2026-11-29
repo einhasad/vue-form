@@ -3,28 +3,22 @@ import { defineComponent, h, nextTick, ref, type Ref } from 'vue'
 import { mount } from '@vue/test-utils'
 import type { Validator } from '../../src/headless/types'
 import {
-  useProvideForm,
   useForm,
   useFormLoading,
   useFormOptional,
   type FormContext,
 } from '../../src/vue/useForm'
 import { useField } from '../../src/vue/useField'
+import { withForm as withFormHost } from '../../src/testing/index'
 import * as rules from '../../src/headless/rules'
 
+// The helper consumers get from the ./testing entry, mounted with @vue/test-utils.
 function withForm(child: ReturnType<typeof defineComponent>): {
   ctx: FormContext
   wrapper: ReturnType<typeof mount>
 } {
-  let ctx!: FormContext
-  const Parent = defineComponent({
-    setup() {
-      ctx = useProvideForm()
-      return () => h(child)
-    },
-  })
-  const wrapper = mount(Parent)
-  return { ctx, wrapper }
+  const { host, form } = withFormHost(child)
+  return { ctx: form, wrapper: mount(host) }
 }
 
 describe('useForm', () => {

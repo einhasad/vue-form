@@ -531,6 +531,34 @@ No Vue import at runtime. Same `Form` / `Field` classes the Vue layer composes. 
 
 Set field errors with `form.getField(attribute)?.setErrors(errors)` or `form.applyErrors(list)`.
 
+### Testing subpath
+
+`@einhasad-vue/vue-form/testing` exports `withForm(child)`: a form around the component under test, for widgets that call `useField` or `useForm`. It depends on `vue` only — no test runner and no test library is imported — so mount the host with whatever you use.
+
+```ts
+import { nextTick } from 'vue'
+import { expect, it } from 'vitest'
+import { mount } from '@vue/test-utils'
+import { withForm } from '@einhasad-vue/vue-form/testing'
+import TextInput from './widgets/TextInput.vue'
+
+it('shows a server error on the field', async () => {
+  const { host, form } = withForm(TextInput)
+  const wrapper = mount(host, { props: { modelValue: '', attribute: 'email', label: 'Email' } })
+
+  form.applyErrors([{ attribute: 'email', message: 'Email is taken' }])
+  await nextTick()
+
+  expect(wrapper.text()).toContain('Email is taken')
+})
+```
+
+`withForm(child: Component): FormHost` returns `{ host, form }`:
+
+- `host` — a component that provides the form and renders `child`. Props, listeners and slots given to `host` go to `child` unchanged, so `mount(host, { props })` and `wrapper.setProps()` address the widget.
+- `form` — the `FormContext` the child finds with `useForm()`. It exists before the host is mounted, so you can add pattern validators or set `loading` first.
+- Every `withForm` call creates its own form; call it once per mount.
+
 ### Ant Design Vue adapter
 
 `@einhasad-vue/vue-form/ant-design` exports **one component, `FormField`**: a scoped-slot wrapper that calls `useField` and renders an `<a-form-item>` with label and error. You put any antd control in the slot. Nothing from antd is pulled in unless you import this subpath.
@@ -764,7 +792,7 @@ The **[live demo](https://einhasad.github.io/vue-form/)** is a single page built
 - **Getting started** — basic form, full API reference.
 - **Validation** — every validator factory, async validators, dynamic rules, i18n / strings.
 - **Form orchestration** — `FormContext` API, the opt-in submit helper, server errors (422), array fields, server-driven schemas.
-- **Adapters & patterns** — custom widget, field without a form, headless subpath, Ant Design adapter.
+- **Adapters & patterns** — custom widget, field without a form, headless subpath, Ant Design adapter. The API reference also covers the `/testing` subpath.
 - **Real-world** — an "add vehicle" form twice: with in-process mock services, and with real `fetch()` calls intercepted by [MSW v2](https://mswjs.io/) (schema from `GET /api/validation/schema/vehicle`, 422 envelopes mapped to per-field errors, including nested `parts.0.sku`). Both render an event log of the lifecycle (`request` / `response` / `field-error` / `validator` / …).
 
 Run it locally:
@@ -782,7 +810,7 @@ npm run dev --workspace=examples   # demo at http://localhost:5173
 npm run lint                       # ESLint: src, tests, examples/src
 npm run typecheck                  # vue-tsc: library and tests
 npm run typecheck:examples         # vue-tsc: demo
-npm test                           # vitest: headless classes, rules (incl. fuzz), Vue bridge, antd adapter
+npm test                           # vitest: headless classes, rules (incl. fuzz), Vue bridge, antd adapter, testing entry
 npm run test:coverage              # tests with 100% coverage thresholds
 npm run build                      # ESM + CJS bundles and type declarations in dist/
 ```

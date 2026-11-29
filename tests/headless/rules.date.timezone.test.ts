@@ -3,16 +3,59 @@ import * as rules from '../../src/headless/rules'
 
 const original = process.env.TZ
 
-// January offsets in minutes (getTimezoneOffset sign): proves the zone switch took effect.
+// Offsets in minutes (getTimezoneOffset sign) on January 15 and April 10, 2026: they prove the
+// zone switch took effect. Two dates, because in January Cairo equals every other UTC+2 zone.
 const zones = [
-  { zone: 'America/Los_Angeles', januaryOffset: 480 },
-  { zone: 'Pacific/Honolulu', januaryOffset: 600 },
-  { zone: 'UTC', januaryOffset: 0 },
-  { zone: 'Asia/Tokyo', januaryOffset: -540 },
-  { zone: 'Pacific/Kiritimati', januaryOffset: -840 },
+  { zone: 'America/Los_Angeles', januaryOffset: 480, aprilOffset: 420 },
+  { zone: 'Pacific/Honolulu', januaryOffset: 600, aprilOffset: 600 },
+  { zone: 'UTC', januaryOffset: 0, aprilOffset: 0 },
+  { zone: 'Asia/Tokyo', januaryOffset: -540, aprilOffset: -540 },
+  { zone: 'Pacific/Kiritimati', januaryOffset: -840, aprilOffset: -840 },
+  // The clock changes at midnight here: on the day summer time starts there is no 00:00.
+  { zone: 'America/Havana', januaryOffset: 300, aprilOffset: 240 },
+  { zone: 'Africa/Cairo', januaryOffset: -120, aprilOffset: -120 },
 ]
 
-describe.each(zones)('minDate / maxDate in $zone', ({ zone, januaryOffset }) => {
+type DayParts = [year: number, monthIndex: number, date: number]
+
+const pad = (part: number) => String(part).padStart(2, '0')
+const dateOnly = ([year, monthIndex, date]: DayParts) => `${year}-${pad(monthIndex + 1)}-${pad(date)}`
+const dayParts = (bound: string): DayParts => {
+  const [year, month, date] = bound.split('-').map(Number)
+  return [year, month - 1, date]
+}
+
+// The days next to every change of the UTC offset in this timezone, found by probing each local noon.
+function daysAroundClockChanges(fromYear: number, toYear: number): DayParts[] {
+  const days: DayParts[] = []
+  const noon = new Date(fromYear, 0, 1, 12)
+  let offset = noon.getTimezoneOffset()
+  while (noon.getFullYear() <= toYear) {
+    noon.setDate(noon.getDate() + 1)
+    if (noon.getTimezoneOffset() === offset) continue
+    offset = noon.getTimezoneOffset()
+    for (const shift of [-2, -1, 0, 1]) {
+      const near = new Date(noon.getFullYear(), noon.getMonth(), noon.getDate() + shift, 12)
+      days.push([near.getFullYear(), near.getMonth(), near.getDate()])
+    }
+  }
+  return days
+}
+
+// The oracle is the Date constructor: the first instant of a local day and of the day after it.
+function expectBoundToCoverItsLocalDay(day: DayParts): void {
+  const bound = dateOnly(day)
+  const [year, monthIndex, date] = day
+  const firstMoment = new Date(year, monthIndex, date).getTime()
+  const nextDay = new Date(year, monthIndex, date + 1).getTime()
+  expect(rules.minDate(bound)(firstMoment), `${bound}: first moment >= bound`).toBeUndefined()
+  expect(rules.minDate(bound)(firstMoment - 1)?.key, `${bound}: the moment before the day < bound`).toBe('minDate')
+  expect(rules.maxDate(bound)(firstMoment), `${bound}: first moment <= bound`).toBeUndefined()
+  expect(rules.maxDate(bound)(nextDay - 1), `${bound}: last moment <= bound`).toBeUndefined()
+  expect(rules.maxDate(bound)(nextDay)?.key, `${bound}: next day > bound`).toBe('maxDate')
+}
+
+describe.each(zones)('minDate / maxDate in $zone', ({ zone, januaryOffset, aprilOffset }) => {
   beforeAll(() => {
     process.env.TZ = zone
   })
@@ -23,6 +66,7 @@ describe.each(zones)('minDate / maxDate in $zone', ({ zone, januaryOffset }) => 
 
   it('runs in that timezone', () => {
     expect(new Date(2026, 0, 15).getTimezoneOffset()).toBe(januaryOffset)
+    expect(new Date(2026, 3, 10).getTimezoneOffset()).toBe(aprilOffset)
   })
 
   it('date-only text is local midnight: a local Date on the bound day is on the bound', () => {
@@ -58,16 +102,28 @@ describe.each(zones)('minDate / maxDate in $zone', ({ zone, januaryOffset }) => 
     expect(v('2026-11-28T23:59')?.key).toBe('minDate')
   })
 
-  // Day parts, not Date objects: a Date built while the file loads would use the timezone of that moment.
+  // Day texts, not Date objects: a Date built while the file loads would use the timezone of that moment.
   it.each([
-    { bound: '2026-12-31', day: [2026, 11, 31], nextDay: [2027, 0, 1] },
-    { bound: '2026-02-28', day: [2026, 1, 28], nextDay: [2026, 2, 1] },
-    { bound: '2024-02-29', day: [2024, 1, 29], nextDay: [2024, 2, 1] },
-    { bound: '2026-03-08', day: [2026, 2, 8], nextDay: [2026, 2, 9] },
-    { bound: '2026-11-01', day: [2026, 10, 1], nextDay: [2026, 10, 2] },
-  ] as const)('the day of maxDate($bound) ends where the next local day starts', ({ bound, day, nextDay }) => {
-    expect(rules.maxDate(bound)(new Date(day[0], day[1], day[2], 23, 59, 59, 999))).toBeUndefined()
-    expect(rules.maxDate(bound)(new Date(nextDay[0], nextDay[1], nextDay[2]))?.key).toBe('maxDate')
+    { bound: '2026-12-31', why: 'year end' },
+    { bound: '2026-02-28', why: 'month end' },
+    { bound: '2024-02-29', why: 'leap day' },
+    { bound: '2026-03-07', why: 'the next day has no 00:00 in Havana' },
+    { bound: '2026-03-08', why: 'clock change in the USA, no 00:00 in Havana' },
+    { bound: '2026-10-31', why: 'the next day has two 00:00 in Havana' },
+    { bound: '2026-11-01', why: 'clock change in the USA, two 00:00 in Havana' },
+    { bound: '2026-04-23', why: 'the next day has no 00:00 in Cairo' },
+    { bound: '2026-04-24', why: 'no 00:00 in Cairo' },
+    { bound: '2026-10-29', why: '25 hours in Cairo, 23:00 comes twice' },
+    { bound: '2026-10-30', why: 'the day after the clock change in Cairo' },
+  ])('a bound of $bound covers that local day from its first to its last millisecond ($why)', ({ bound }) => {
+    const [year, monthIndex, date] = dayParts(bound)
+    expectBoundToCoverItsLocalDay([year, monthIndex, date])
+    expect(rules.maxDate(bound)(new Date(year, monthIndex, date, 23, 59, 59, 999))).toBeUndefined()
+    expect(rules.minDate(bound)(new Date(year, monthIndex, date - 1, 23, 59, 59, 999))?.key).toBe('minDate')
+  })
+
+  it('around every clock change this timezone had or plans, a date-only bound covers exactly its local day', () => {
+    for (const day of daysAroundClockChanges(1900, 2040)) expectBoundToCoverItsLocalDay(day)
   })
 
   it('a getter that returns date-only text is a whole-day bound too', () => {

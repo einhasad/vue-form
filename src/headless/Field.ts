@@ -6,6 +6,7 @@ export class Field implements FieldHandle {
   readonly attribute: string
   errors: FieldError[] = []
   private validators: Validator[]
+  private liveValidators: (() => Validator[]) | undefined
   private current: unknown
   private external: FieldError[] = []
   private externalValue: unknown
@@ -13,12 +14,21 @@ export class Field implements FieldHandle {
 
   constructor(
     attribute: string,
-    validators: Validator[] = [],
+    validators: Validator[] | (() => Validator[]) = [],
     initialValue: unknown = undefined,
   ) {
     this.attribute = attribute
-    this.validators = [...validators]
+    if (typeof validators === 'function') {
+      this.liveValidators = validators
+      this.validators = []
+    } else {
+      this.validators = [...validators]
+    }
     this.current = initialValue
+  }
+
+  private activeValidators(): Validator[] {
+    return this.liveValidators ? [...this.liveValidators(), ...this.validators] : this.validators
   }
 
   get value(): unknown {
@@ -37,7 +47,7 @@ export class Field implements FieldHandle {
   /** Sync pass. Skips any validator whose immediate return is a Promise. */
   validate(): FieldError[] {
     const out: FieldError[] = []
-    for (const v of this.validators) {
+    for (const v of this.activeValidators()) {
       const r = v(this.current)
       if (r instanceof Promise) {
         r.catch(ignoreRejection)
@@ -65,7 +75,7 @@ export class Field implements FieldHandle {
 
   private async collectAsync(value: unknown): Promise<FieldError[]> {
     const out: FieldError[] = []
-    for (const v of this.validators) {
+    for (const v of this.activeValidators()) {
       const r = await v(value)
       if (r) out.push(r)
     }
@@ -73,6 +83,7 @@ export class Field implements FieldHandle {
   }
 
   setValidators(vs: Validator[]): void {
+    this.liveValidators = undefined
     this.validators = [...vs]
   }
 

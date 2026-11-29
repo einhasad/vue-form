@@ -359,7 +359,44 @@
               <tr>
                 <td><code>useField(opts)</code></td>
                 <td><code>{ errors, isInvalid, firstError, validate, validateAsync, onBlur }</code></td>
-                <td>Inside a form: registers on mount, unregisters on unmount. Without a form: skips registration and validates locally with the same return shape. <code>opts: { attribute, modelValue, validators? }</code>; <code>attribute</code> and <code>validators</code> are read once at setup.</td>
+                <td>Inside a form: registers on mount, unregisters on unmount. Without a form: skips registration and validates locally with the same return shape. Options and return value are listed below.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 class="ds-api-heading">
+          useField options
+        </h3>
+        <div
+          class="ds-api-table-wrap"
+          role="region"
+          aria-label="useField options table"
+          tabindex="0"
+        >
+          <table class="ds-api-table">
+            <thead>
+              <tr>
+                <th>Option</th>
+                <th>Type</th>
+                <th>Description</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>attribute</code></td>
+                <td><code>string</code></td>
+                <td>The field's name in the form; dotted paths allowed (<code>parts.0.sku</code>). Read once at setup.</td>
+              </tr>
+              <tr>
+                <td><code>modelValue</code></td>
+                <td><code>Ref&lt;unknown&gt;</code></td>
+                <td>The field's value, usually a writable <code>computed</code> over the <code>v-model</code> prop. Read on every validation.</td>
+              </tr>
+              <tr>
+                <td><code>validators?</code></td>
+                <td><code>MaybeRefOrGetter&lt;Validator[] | undefined&gt;</code></td>
+                <td>A plain array is copied once. A ref, computed or getter is read at each validation, so rules follow props such as <code>:required</code>; see <a href="#dynamic-rules">Dynamic rules</a>.</td>
               </tr>
             </tbody>
           </table>
@@ -473,7 +510,7 @@
               <tr>
                 <td><code>setFieldValidators(attr, vs)</code></td>
                 <td><code>(string, Validator[]) =&gt; void</code></td>
-                <td>Replace a registered field's validators.</td>
+                <td>Replace a registered field's validators, including a ref or getter passed to <code>useField</code>, which is no longer read.</td>
               </tr>
               <tr>
                 <td><code>addFieldValidator(attr, v)</code></td>
@@ -697,7 +734,7 @@
               <tr>
                 <td><code>UseFieldOptions</code></td>
                 <td>main</td>
-                <td><code>{ attribute, modelValue, validators? }</code> passed to <code>useField</code>.</td>
+                <td><code>{ attribute, modelValue, validators? }</code> passed to <code>useField</code> (table above).</td>
               </tr>
               <tr>
                 <td><code>UseFieldReturn</code></td>
@@ -842,6 +879,26 @@
           :source="asyncSource"
         >
           <AsyncValidatorExample />
+        </ExampleFrame>
+      </section>
+
+      <section
+        id="dynamic-rules"
+        class="demo-section"
+      >
+        <h2>Dynamic rules</h2>
+        <p>
+          <code>useField({ validators })</code> takes a plain array, a ref, a computed or a getter.
+          A ref or getter is read at each validation, so rules can depend on props and other
+          fields: here the checkbox makes the VAT number required and the number input changes
+          the minimum length. Changing a rule does not validate by itself; errors update on the
+          next blur, edit or submit.
+        </p>
+        <ExampleFrame
+          file="DynamicRulesExample.vue"
+          :source="dynamicRulesSource"
+        >
+          <DynamicRulesExample />
         </ExampleFrame>
       </section>
 
@@ -1162,6 +1219,7 @@ import ExampleFrame from './components/ExampleFrame.vue'
 import BasicExample from './examples/BasicExample.vue'
 import ValidationRulesExample from './examples/ValidationRulesExample.vue'
 import AsyncValidatorExample from './examples/AsyncValidatorExample.vue'
+import DynamicRulesExample from './examples/DynamicRulesExample.vue'
 import I18nExample from './examples/I18nExample.vue'
 import FormContextExample from './examples/FormContextExample.vue'
 import ServerErrorsExample from './examples/ServerErrorsExample.vue'
@@ -1178,6 +1236,7 @@ import AddVehicleMsw from './views/AddVehicleMsw.vue'
 import basicSource from './examples/BasicExample.vue?raw'
 import rulesSource from './examples/ValidationRulesExample.vue?raw'
 import asyncSource from './examples/AsyncValidatorExample.vue?raw'
+import dynamicRulesSource from './examples/DynamicRulesExample.vue?raw'
 import i18nSource from './examples/I18nExample.vue?raw'
 import formContextSource from './examples/FormContextExample.vue?raw'
 import serverErrorsSource from './examples/ServerErrorsExample.vue?raw'
@@ -1326,6 +1385,7 @@ const navGroups = [
     items: [
       { id: 'rules', label: 'Validation rules' },
       { id: 'async', label: 'Async validators' },
+      { id: 'dynamic-rules', label: 'Dynamic rules' },
       { id: 'i18n', label: 'i18n / strings' },
     ],
   },

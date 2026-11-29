@@ -227,6 +227,66 @@ describe('Field', () => {
     })
   })
 
+  describe('validators from a getter', () => {
+    const blank: Validator = (v) => (v === '' ? { message: 'blank' } : undefined)
+    const short: Validator = (v) => (String(v).length < 3 ? { message: 'short' } : undefined)
+
+    it('reads the getter at each validation', () => {
+      let active: Validator[] = []
+      const f = new Field('name', () => active, '')
+      expect(f.validate()).toEqual([])
+      active = [blank, short]
+      expect(f.validate()).toEqual([{ message: 'blank' }, { message: 'short' }])
+      active = [short]
+      expect(f.validate()).toEqual([{ message: 'short' }])
+    })
+
+    it('validateAsync reads the getter too', async () => {
+      let active: Validator[] = []
+      const f = new Field('name', () => active, '')
+      expect(await f.validateAsync()).toEqual([])
+      active = [async () => ({ message: 'async' })]
+      expect(await f.validateAsync()).toEqual([{ message: 'async' }])
+    })
+
+    it('addValidator appends after the getter validators and removeValidator removes it again', () => {
+      const extra: Validator = () => ({ message: 'extra' })
+      const f = new Field('name', () => [blank], '')
+      f.addValidator(extra)
+      expect(f.validate()).toEqual([{ message: 'blank' }, { message: 'extra' }])
+      f.removeValidator(extra)
+      expect(f.validate()).toEqual([{ message: 'blank' }])
+    })
+
+    it('removeValidator leaves the validators the getter returns', () => {
+      const f = new Field('name', () => [blank], '')
+      f.removeValidator(blank)
+      expect(f.validate()).toEqual([{ message: 'blank' }])
+    })
+
+    it('setValidators replaces everything and stops reading the getter', () => {
+      let calls = 0
+      const f = new Field(
+        'name',
+        () => {
+          calls++
+          return [blank]
+        },
+        '',
+      )
+      f.setValidators([short])
+      expect(f.validate()).toEqual([{ message: 'short' }])
+      expect(calls).toBe(0)
+    })
+  })
+
+  it('a plain validators array is copied once: later changes to it have no effect', () => {
+    const list: Validator[] = []
+    const f = new Field('name', list, '')
+    list.push(() => ({ message: 'late' }))
+    expect(f.validate()).toEqual([])
+  })
+
   it('removeValidator removes every occurrence of that validator only', () => {
     const a: Validator = () => ({ message: 'a' })
     const b: Validator = () => ({ message: 'b' })

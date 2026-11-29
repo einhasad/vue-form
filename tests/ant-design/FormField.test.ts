@@ -142,6 +142,28 @@ describe('ant-design FormField', () => {
     expect(exposed.validate()).toHaveLength(1)
   })
 
+  it('reads the validators prop at each validation, so a changed :validators takes effect', async () => {
+    const required = ref(false)
+    const { wrapper, ctxHolder } = mountWithForm(() => () =>
+      h(FormField, {
+        modelValue: '',
+        attribute: 'a',
+        validators: required.value ? [rules.required('A')] : [],
+      }),
+    )
+    expect(ctxHolder.ctx.validateAll()).toBe(true)
+
+    required.value = true
+    await nextTick()
+    expect(ctxHolder.ctx.validateAll()).toBe(false)
+    await nextTick()
+    expect(wrapper.find('.help').text()).toBe('A cannot be blank')
+
+    required.value = false
+    await nextTick()
+    expect(ctxHolder.ctx.validateAll()).toBe(true)
+  })
+
   it('links the label to the slotted control through field.id', () => {
     let slotField!: FormFieldBinding
     const { wrapper } = mountWithForm(() => () =>

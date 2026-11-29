@@ -34,7 +34,7 @@ const value = computed<string>({
 const f = useField({
   attribute: props.attribute,
   modelValue: value,
-  validators: props.validators,
+  validators: () => props.validators,
 })
 
 function onInput(event: Event) {

@@ -1,4 +1,15 @@
-import { computed, onMounted, onUnmounted, ref, watch, type ComputedRef, type Ref } from 'vue'
+import {
+  computed,
+  isRef,
+  onMounted,
+  onUnmounted,
+  ref,
+  toValue,
+  watch,
+  type ComputedRef,
+  type MaybeRefOrGetter,
+  type Ref,
+} from 'vue'
 import { Field } from '../headless/Field'
 import type { FieldError, FieldHandle, Validator } from '../headless/types'
 import { useFormOptional } from './useForm'
@@ -6,7 +17,7 @@ import { useFormOptional } from './useForm'
 export interface UseFieldOptions {
   attribute: string
   modelValue: Ref<unknown>
-  validators?: Validator[]
+  validators?: MaybeRefOrGetter<Validator[] | undefined>
 }
 
 export interface UseFieldReturn {
@@ -29,9 +40,13 @@ export function useField(opts: UseFieldOptions): UseFieldReturn {
   const formCtx = useFormOptional()
   const errors = ref<FieldError[]>([])
 
+  // A plain array is copied once; a ref or getter is read at each validation.
+  const validators = opts.validators
   const field = new Field(
     opts.attribute,
-    opts.validators ?? [],
+    isRef(validators) || typeof validators === 'function'
+      ? () => toValue(validators) ?? []
+      : validators ?? [],
     opts.modelValue.value,
   )
 

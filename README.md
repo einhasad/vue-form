@@ -127,7 +127,8 @@ const value = computed<string>({
   get: () => props.modelValue ?? '',
   set: (v) => emit('update:modelValue', v),
 })
-const f = useField({ attribute: props.attribute, modelValue: value, validators: props.validators })
+// A getter is read at each validation, so a changed `validators` prop takes effect.
+const f = useField({ attribute: props.attribute, modelValue: value, validators: () => props.validators })
 
 // Ids must be unique on the page; on Vue >= 3.5 you can use useId() instead.
 const id = `field-${props.attribute.replace(/[^\w-]/g, '_')}`
@@ -164,7 +165,7 @@ Everything below is imported from `@einhasad-vue/vue-form` unless a subpath is n
 
 - `attribute: string` — the field's name in the form, dotted paths allowed (`parts.0.sku`). **Read once** when `useField` runs.
 - `modelValue: Ref<unknown>` — the field's value; usually a writable `computed` over your `v-model` prop. Read on every validation.
-- `validators?: Validator[]` — **read once** when `useField` runs. Replacing the array later has no effect; see [Changing rules at runtime](#changing-rules-at-runtime).
+- `validators?: MaybeRefOrGetter<Validator[] | undefined>` — a plain array is **copied once** when `useField` runs; a ref, computed or getter is **read at each validation**. See [Changing rules at runtime](#changing-rules-at-runtime).
 
 `UseFieldReturn`:
 
@@ -205,7 +206,7 @@ function onInput(event: Event) {
 | `clearErrors()` | Clears every field's errors (including server errors) and the form-level errors. |
 | `setFieldErrors(attribute, errors)` | Replaces the errors of the field registered under `attribute` (dotted paths like `parts.0.sku` work). Returns `true` if such a field is registered, `false` if not (the errors are dropped — send them to `setFormErrors`). |
 | `setFormErrors(errors)` | Replaces the form-level errors. Render them however you want. |
-| `setFieldValidators(attribute, validators)` | Replaces all validators of a registered field (inline ones and any added by a pattern). No-op for an attribute that is not registered. |
+| `setFieldValidators(attribute, validators)` | Replaces all validators of a registered field (inline ones, a ref or getter passed to `useField`, and any added by a pattern). No-op for an attribute that is not registered. |
 | `addFieldValidator(attribute, validator)` | Appends one validator to a registered field. No-op for an attribute that is not registered. |
 | `addFieldValidatorsByPattern(pattern, validators)` | Adds validators to every field whose attribute matches a dotted wildcard (`parts.*.sku`), now **and** for fields registered later. Returns a disposer `() => void` that removes the pattern and the validators it added. |
 | `getField(attribute)` | The registered `FieldHandle`, or `undefined`. |
@@ -283,11 +284,42 @@ Types: `Validator` (sync or async), `SyncValidator`, `FieldError` (`{ message: s
 
 ### Changing rules at runtime
 
-`attribute` and `validators` are read once when the field mounts. To change rules later:
+`attribute` is read once when the field mounts. `validators` can follow your state:
 
-- call `formCtx.setFieldValidators(attribute, validators)`, or
-- re-mount the field with a new `key`, or
-- write validators that read changing data lazily.
+- A **plain array** is copied once when `useField` runs. Replacing or mutating it later has no effect.
+- A **ref, computed or getter** is read at each validation, so the rules follow props and other state:
+
+```ts
+import { computed } from 'vue'
+import { useField, rules, type Validator } from '@einhasad-vue/vue-form'
+
+const props = defineProps<{
+  modelValue: string
+  attribute: string
+  label: string
+  required?: boolean
+  min?: number
+  validators?: Validator[]
+}>()
+const emit = defineEmits<{ 'update:modelValue': [string] }>()
+const value = computed({ get: () => props.modelValue, set: (v) => emit('update:modelValue', v) })
+
+const f = useField({
+  attribute: props.attribute,
+  modelValue: value,
+  validators: () => [
+    ...(props.required ? [rules.required(props.label)] : []),
+    ...(props.min ? [rules.minLen(props.min, props.label)] : []),
+    ...(props.validators ?? []),
+  ],
+})
+```
+
+A getter that returns `undefined` means no validators, so `validators: () => props.validators` forwards an optional prop.
+
+- Changing the rules does not validate by itself: errors already shown stay until the next validation (blur, model change, submit).
+- Validators added through the form (`addFieldValidator`, `addFieldValidatorsByPattern`) run after the ones from the ref or getter.
+- `formCtx.setFieldValidators(attribute, validators)` replaces everything. After it, a ref or getter passed to `useField` is no longer read.
 
 `uniqueIn` reads `siblings.value` on every validation, so give it a getter object when the rows array can be replaced. Vue unwraps refs in templates, so passing a `ref` or `computed` directly from the template hands `uniqueIn` a snapshot of the array:
 
@@ -348,7 +380,7 @@ email.errors // [{ message: 'Email must be a valid email', key: 'email' }]
 
 No Vue import at runtime. Same `Form` / `Field` classes the Vue layer composes. The subpath also exports `rules`, the strings functions and the types.
 
-`new Field(attribute, validators = [], initialValue = undefined)` implements `FieldHandle`:
+`new Field(attribute, validators = [], initialValue = undefined)` implements `FieldHandle`. `validators` is an array (copied once) or a getter `() => Validator[]` that is read at each validation:
 
 | Member | Signature | Meaning |
 | --- | --- | --- |
@@ -357,9 +389,9 @@ No Vue import at runtime. Same `Form` / `Field` classes the Vue layer composes. 
 | `errors` | `FieldError[]` | Current errors, errors set from outside first. |
 | `validate()` | `(): FieldError[]` | Sync pass; Promise results are ignored (see [Async validators](#async-validators)). |
 | `validateAsync()` | `(): Promise<FieldError[]>` | Awaits every validator; re-runs if `value` changed meanwhile. |
-| `setValidators(validators)` | `(Validator[]): void` | Replaces all validators. |
-| `addValidator(validator)` | `(Validator): void` | Appends one. |
-| `removeValidator(validator)` | `(Validator): void` | Removes every occurrence of that function. |
+| `setValidators(validators)` | `(Validator[]): void` | Replaces all validators; a getter passed to the constructor is no longer read. |
+| `addValidator(validator)` | `(Validator): void` | Appends one; it runs after the validators a getter returns. |
+| `removeValidator(validator)` | `(Validator): void` | Removes every occurrence of that function, except from what a getter returns. |
 | `setErrors(errors)` | `(FieldError[]): void` | Replaces the errors; they stay through validation until `value` changes. |
 | `addError(error)` | `(FieldError): void` | Appends one error with the same lifetime. |
 | `clearErrors()` | `(): void` | Removes all errors. |
@@ -465,7 +497,7 @@ const categories = [
 | `attribute` | `string` | Field name in the form. Read once at mount. |
 | `label` | `string \| false` | Label text. Omit it or pass `false` for no label — then give the control an `aria-label`. |
 | `required` | `boolean` | Shows antd's required mark only. It adds no validator — pass `rules.required()` too. |
-| `validators` | `Validator[]` | Read once at mount; see [Changing rules at runtime](#changing-rules-at-runtime). |
+| `validators` | `Validator[]` | Read at each validation, so a changed array takes effect; see [Changing rules at runtime](#changing-rules-at-runtime). |
 
 Events: `update:modelValue`, `blur` (with the current value). Exposed via template ref: `validate(value?)`, `validateAsync(value?)` (the `useField` methods). There is no `disabled` prop: a disabled control inside `FormField` is still validated — unmount the field with `v-if` or clear its rules with `setFieldValidators(attribute, [])`.
 
@@ -582,7 +614,7 @@ Pair with `addFieldValidatorsByPattern('parts.*.sku', …)` and the schema-drive
 The **[live demo](https://einhasad.github.io/vue-form/)** is a single page built from `examples/`, using only the public API as you would import it. Each section shows the running example next to its source:
 
 - **Getting started** — basic form, full API reference.
-- **Validation** — every validator factory, async validators, i18n / strings.
+- **Validation** — every validator factory, async validators, dynamic rules, i18n / strings.
 - **Form orchestration** — `FormContext` API, server errors (422), array fields, server-driven schemas.
 - **Adapters & patterns** — custom widget, field without a form, headless subpath, Ant Design adapter.
 - **Real-world** — an "add vehicle" form twice: with in-process mock services, and with real `fetch()` calls intercepted by [MSW v2](https://mswjs.io/) (schema from `GET /api/validation/schema/vehicle`, 422 envelopes mapped to per-field errors, including nested `parts.0.sku`). Both render an event log of the lifecycle (`request` / `response` / `field-error` / `validator` / …).

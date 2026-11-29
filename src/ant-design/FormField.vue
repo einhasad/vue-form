@@ -48,7 +48,7 @@ const value = computed({
 const f = useField({
   attribute: props.attribute,
   modelValue: value,
-  validators: props.validators,
+  validators: () => props.validators,
 })
 
 const id = createFieldId(props.attribute)

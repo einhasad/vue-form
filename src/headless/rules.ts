@@ -86,8 +86,10 @@ const isCalendarDay = (year: number, month: number, day: number): boolean => {
 }
 
 // setFullYear, not the Date constructor: the constructor moves years 0-99 into the 1900s.
+// The day is set on a local noon: a time of day near midnight can be an hour that a clock
+// change skips on that day, and the Date then slips into the next day.
 const localMidnight = (year: number, month: number, day: number): number => {
-  const date = new Date(0)
+  const date = new Date(2000, 0, 1, 12)
   date.setFullYear(year, month, day)
   date.setHours(0, 0, 0, 0)
   return date.getTime()

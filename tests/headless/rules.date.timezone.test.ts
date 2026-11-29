@@ -14,6 +14,8 @@ const zones = [
   // The clock changes at midnight here: on the day summer time starts there is no 00:00.
   { zone: 'America/Havana', januaryOffset: 300, aprilOffset: 240 },
   { zone: 'Africa/Cairo', januaryOffset: -120, aprilOffset: -120 },
+  // Midnight changes too, and from 1931 to 1946 summer time started at 23:00: that hour did not exist.
+  { zone: 'Atlantic/Azores', januaryOffset: 60, aprilOffset: 0 },
 ]
 
 type DayParts = [year: number, monthIndex: number, date: number]
@@ -115,10 +117,17 @@ describe.each(zones)('minDate / maxDate in $zone', ({ zone, januaryOffset, april
     { bound: '2026-04-24', why: 'no 00:00 in Cairo' },
     { bound: '2026-10-29', why: '25 hours in Cairo, 23:00 comes twice' },
     { bound: '2026-10-30', why: 'the day after the clock change in Cairo' },
+    { bound: '2026-03-29', why: 'no 00:00 in the Azores' },
+    { bound: '1931-04-17', why: 'the next day has no 23:00 in the Azores' },
+    { bound: '1931-04-18', why: 'no 23:00 in the Azores' },
   ])('a bound of $bound covers that local day from its first to its last millisecond ($why)', ({ bound }) => {
     const [year, monthIndex, date] = dayParts(bound)
     expectBoundToCoverItsLocalDay([year, monthIndex, date])
-    expect(rules.maxDate(bound)(new Date(year, monthIndex, date, 23, 59, 59, 999))).toBeUndefined()
+
+    // Where a clock change skips 23:00, the Date for 23:59 of that day is already the next day.
+    const lateEvening = new Date(year, monthIndex, date, 23, 59, 59, 999)
+    const lateEveningExists = lateEvening.getDate() === date
+    expect(rules.maxDate(bound)(lateEvening)?.key).toBe(lateEveningExists ? undefined : 'maxDate')
     expect(rules.minDate(bound)(new Date(year, monthIndex, date - 1, 23, 59, 59, 999))?.key).toBe('minDate')
   })
 

@@ -11,8 +11,8 @@ function nextId(): number {
 import { computed, defineComponent, h, ref } from 'vue'
 import { useProvideForm, useField, type Validator } from '@einhasad-vue/vue-form'
 
-// A widget is anything that calls `useField`. Below is a complete one in
-// ~30 lines — a number slider with built-in label + error.
+// A widget is anything that calls `useField`. Below is a complete one —
+// a number slider with built-in label + error that validates while it moves.
 const PrioritySlider = defineComponent({
   name: 'PrioritySlider',
   props: {
@@ -37,7 +37,12 @@ const PrioritySlider = defineComponent({
           value: value.value,
           'aria-invalid': f.isInvalid.value,
           'aria-describedby': f.firstError.value ? errorId : undefined,
-          onInput: (e: Event) => (value.value = Number((e.target as HTMLInputElement).value)),
+          onInput: (e: Event) => {
+            const picked = Number((e.target as HTMLInputElement).value)
+            value.value = picked
+            // The prop still holds the old number in this tick; validate the emitted one.
+            f.validate(picked)
+          },
           onBlur: f.onBlur,
         }),
         f.firstError.value

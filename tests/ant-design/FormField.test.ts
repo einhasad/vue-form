@@ -131,6 +131,17 @@ describe('ant-design FormField', () => {
     expect(errsAsync).toHaveLength(1)
   })
 
+  it('exposed validate(value) validates the passed value instead of the still-old prop', () => {
+    const { wrapper } = mountWithForm(() => () =>
+      h(FormField, { ref: 'ff', modelValue: '', attribute: 'a', validators: [rules.required('A')] }),
+    )
+    const exposed = wrapper.findComponent(FormField).vm as unknown as {
+      validate: (value?: unknown) => unknown[]
+    }
+    expect(exposed.validate('filled')).toEqual([])
+    expect(exposed.validate()).toHaveLength(1)
+  })
+
   it('links the label to the slotted control through field.id', () => {
     let slotField!: FormFieldBinding
     const { wrapper } = mountWithForm(() => () =>

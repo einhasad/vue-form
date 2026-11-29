@@ -13,10 +13,17 @@ export interface UseFieldReturn {
   errors: Ref<FieldError[]>
   isInvalid: ComputedRef<boolean>
   firstError: ComputedRef<FieldError | undefined>
-  validate: () => FieldError[]
-  validateAsync: () => Promise<FieldError[]>
-  onBlur: () => FieldError[]
+  validate: (value?: unknown) => FieldError[]
+  validateAsync: (value?: unknown) => Promise<FieldError[]>
+  onBlur: (value?: unknown) => FieldError[]
 }
+
+// `@blur="f.onBlur"` hands the handler a DOM event; that is not a value to validate.
+const isDomEvent = (candidate: unknown): boolean =>
+  typeof candidate === 'object' &&
+  candidate !== null &&
+  'target' in candidate &&
+  typeof (candidate as { preventDefault?: unknown }).preventDefault === 'function'
 
 export function useField(opts: UseFieldOptions): UseFieldReturn {
   const formCtx = useFormOptional()
@@ -38,6 +45,13 @@ export function useField(opts: UseFieldOptions): UseFieldReturn {
     field.value = opts.modelValue.value
   }
 
+  // A widget that validates right after emitting still sees its old prop, so it
+  // passes the emitted value; without one (or with a DOM event) the model is read.
+  const pullValue = (pending: unknown[]) => {
+    if (pending.length && !isDomEvent(pending[0])) field.value = pending[0]
+    else pullModel()
+  }
+
   // Mirror the Vue model into the headless field. If errors are already shown,
   // re-validate inline so the user sees them clear/update as they type.
   watch(opts.modelValue, (v) => {
@@ -48,15 +62,15 @@ export function useField(opts: UseFieldOptions): UseFieldReturn {
     }
   })
 
-  const validate = (): FieldError[] => {
-    pullModel()
+  const validate = (...pending: [value?: unknown]): FieldError[] => {
+    pullValue(pending)
     field.validate()
     sync()
     return errors.value
   }
 
-  const validateAsync = async (): Promise<FieldError[]> => {
-    pullModel()
+  const validateAsync = async (...pending: [value?: unknown]): Promise<FieldError[]> => {
+    pullValue(pending)
     await field.validateAsync()
     sync()
     return errors.value
@@ -108,6 +122,6 @@ export function useField(opts: UseFieldOptions): UseFieldReturn {
     firstError: computed<FieldError | undefined>(() => errors.value[0]),
     validate,
     validateAsync,
-    onBlur: () => validate(),
+    onBlur: validate,
   }
 }

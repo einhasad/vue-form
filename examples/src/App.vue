@@ -366,6 +366,58 @@
         </div>
 
         <h3 class="ds-api-heading">
+          useField return
+        </h3>
+        <div
+          class="ds-api-table-wrap"
+          role="region"
+          aria-label="useField return table"
+          tabindex="0"
+        >
+          <table class="ds-api-table">
+            <thead>
+              <tr>
+                <th>Member</th>
+                <th>Type</th>
+                <th>Description</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>errors</code></td>
+                <td><code>Ref&lt;FieldError[]&gt;</code></td>
+                <td>Current errors, server errors first.</td>
+              </tr>
+              <tr>
+                <td><code>isInvalid</code></td>
+                <td><code>ComputedRef&lt;boolean&gt;</code></td>
+                <td><code>errors.length &gt; 0</code>.</td>
+              </tr>
+              <tr>
+                <td><code>firstError</code></td>
+                <td><code>ComputedRef&lt;FieldError | undefined&gt;</code></td>
+                <td><code>errors[0]</code>.</td>
+              </tr>
+              <tr>
+                <td><code>validate(value?)</code></td>
+                <td><code>(unknown?) =&gt; FieldError[]</code></td>
+                <td>Sync pass. Without an argument it validates the model value; with one it validates that value, for a widget that validates right after emitting, while its prop is still old. <code>validate(undefined)</code> validates <code>undefined</code>. A DOM event argument is ignored.</td>
+              </tr>
+              <tr>
+                <td><code>validateAsync(value?)</code></td>
+                <td><code>(unknown?) =&gt; Promise&lt;FieldError[]&gt;</code></td>
+                <td>Awaits every validator; same optional value.</td>
+              </tr>
+              <tr>
+                <td><code>onBlur(value?)</code></td>
+                <td><code>(unknown?) =&gt; FieldError[]</code></td>
+                <td>Same as <code>validate(value?)</code>. Bind it to the control's <code>blur</code>; the event it receives is ignored.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 class="ds-api-heading">
           FormContext
         </h3>
         <div
@@ -911,7 +963,9 @@
           A widget is anything that calls <code>useField</code>. Pass
           <code>attribute</code> and a writable <code>modelValue</code> ref; the
           surrounding context discovers it on mount. Below: a slider widget with
-          built-in label + error rendering.
+          built-in label + error rendering. It validates on every move with
+          <code>f.validate(picked)</code>: right after the emit the prop still holds the
+          old value, so the widget passes the emitted one.
         </p>
         <ExampleFrame
           file="CustomWidgetExample.vue"

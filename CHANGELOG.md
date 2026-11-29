@@ -1,5 +1,15 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- `useField().validate(value?)`, `validateAsync(value?)` and `onBlur(value?)` take the value to validate. A widget that emits `update:modelValue` and validates in the same tick still has its old prop, so `validate()` checked the previous value; `validate(emitted)` checks the emitted one. `validate(undefined)` validates `undefined`; a call without an argument reads the model as before. `FormField`'s exposed `validate` / `validateAsync` accept the same argument.
+
+### Changed
+
+- `validate`, `validateAsync` and `onBlur` no longer ignore their first argument. A DOM event is still ignored, so `@blur="f.onBlur"` works unchanged. **What to do:** if you bind one of them directly to a component event whose payload is neither a DOM event nor the field's new value, wrap it: `@blur="() => f.onBlur()"`.
+
 ## [0.4.0] - 2026-11-27
 
 ### Added

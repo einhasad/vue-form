@@ -173,11 +173,25 @@ Everything below is imported from `@einhasad-vue/vue-form` unless a subpath is n
 | `errors` | `Ref<FieldError[]>` | Current errors, server errors first. |
 | `isInvalid` | `ComputedRef<boolean>` | `errors.length > 0`. |
 | `firstError` | `ComputedRef<FieldError \| undefined>` | `errors[0]`. |
-| `validate()` | `() => FieldError[]` | Sync pass with the current model value (see [Async validators](#async-validators)). |
-| `validateAsync()` | `() => Promise<FieldError[]>` | Awaits every validator. |
-| `onBlur()` | `() => FieldError[]` | Same as `validate()`; bind it to the control's `blur`. |
+| `validate(value?)` | `(value?: unknown) => FieldError[]` | Sync pass (see [Async validators](#async-validators)). Without an argument it validates the current model value; with one it validates that value. |
+| `validateAsync(value?)` | `(value?: unknown) => Promise<FieldError[]>` | Awaits every validator; same optional `value`. |
+| `onBlur(value?)` | `(value?: unknown) => FieldError[]` | Same as `validate(value?)`; bind it to the control's `blur`. |
 
 Once a field shows errors, it re-validates (sync) on every model change, so errors update as the user types.
+
+**Validating right after an emit.** A widget that emits `update:modelValue` and validates in the same tick still sees its old prop: the parent has not re-rendered yet. Pass the emitted value:
+
+```ts
+function onInput(event: Event) {
+  const typed = (event.target as HTMLInputElement).value
+  emit('update:modelValue', typed)
+  f.validate(typed) // not f.validate(): the prop is still the old value here
+}
+```
+
+- `validate(undefined)` validates `undefined` (a cleared select); only a call without an argument reads the model.
+- A DOM event argument is ignored, so `@blur="f.onBlur"` and `@change="f.validate"` keep validating the model value.
+- The passed value is treated like an edit: when it differs from the value the field had, server errors are dropped. The next validation without an argument reads the model again.
 
 `useField` does not require a form. Without a `useProvideForm` ancestor it registers nowhere, but `validate`, `validateAsync`, `onBlur`, `errors`, `isInvalid` and `firstError` behave exactly as inside a form — so the same widget works standalone (filters, toolbars, unit tests).
 
@@ -453,7 +467,7 @@ const categories = [
 | `required` | `boolean` | Shows antd's required mark only. It adds no validator — pass `rules.required()` too. |
 | `validators` | `Validator[]` | Read once at mount; see [Changing rules at runtime](#changing-rules-at-runtime). |
 
-Events: `update:modelValue`, `blur` (with the current value). Exposed via template ref: `validate()`, `validateAsync()`. There is no `disabled` prop: a disabled control inside `FormField` is still validated — unmount the field with `v-if` or clear its rules with `setFieldValidators(attribute, [])`.
+Events: `update:modelValue`, `blur` (with the current value). Exposed via template ref: `validate(value?)`, `validateAsync(value?)` (the `useField` methods). There is no `disabled` prop: a disabled control inside `FormField` is still validated — unmount the field with `v-if` or clear its rules with `setFieldValidators(attribute, [])`.
 
 The default slot receives `{ field }` (type `FormFieldSlotProps`; `field` is a `FormFieldBinding`):
 

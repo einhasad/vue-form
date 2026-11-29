@@ -98,7 +98,8 @@ export class Field implements FieldHandle {
 
   removeValidator(v: Validator): void {
     this.validators = this.validators.filter((x) => x !== v)
-    this.removedLiveValidators.add(v)
+    // Untyped callers pass undefined or null; a WeakSet throws on those.
+    if (typeof v === 'function') this.removedLiveValidators.add(v)
   }
 
   setErrors(es: FieldError[]): void {

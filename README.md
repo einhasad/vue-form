@@ -520,7 +520,7 @@ No Vue import at runtime. Same `Form` / `Field` classes the Vue layer composes. 
 | `validateAsync()` | `(): Promise<FieldError[]>` | Awaits every validator; re-runs if `value` changed meanwhile. |
 | `setValidators(validators)` | `(Validator[]): void` | Replaces all validators; a getter passed to the constructor is no longer read. |
 | `addValidator(validator)` | `(Validator): void` | Appends one; it runs after the validators a getter returns. |
-| `removeValidator(validator)` | `(Validator): void` | Removes every occurrence of that function. When a getter returns it, it is skipped from then on, for as long as the getter returns that same function. |
+| `removeValidator(validator)` | `(Validator): void` | Removes every occurrence of that function. When a getter returns it, it is skipped from then on, for as long as the getter returns that same function. A value that is not a function (`undefined`, `null`) is ignored. |
 | `setErrors(errors)` | `(FieldError[]): void` | Replaces the errors; they stay through validation until `value` changes. |
 | `addError(error)` | `(FieldError): void` | Appends one error with the same lifetime. |
 | `clearErrors()` | `(): void` | Removes all errors. |

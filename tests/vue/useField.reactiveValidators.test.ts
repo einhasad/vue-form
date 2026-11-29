@@ -127,6 +127,17 @@ describe('useField: reactive validators', () => {
     expect(api.validate()).toEqual([])
   })
 
+  it.each([{ value: undefined }, { value: null }])(
+    'getField(attribute).removeValidator($value) is ignored and does not throw',
+    ({ value }) => {
+      const required = rules.required('Name')
+      const { api, ctx } = mountField(() => [required])
+      const field = ctx.getField('name')!
+      expect(() => field.removeValidator?.(value as never)).not.toThrow()
+      expect(api.validate().map((e) => e.key)).toEqual(['required'])
+    },
+  )
+
   it('a plain array is still read once', () => {
     const list: Validator[] = []
     const { api } = mountField(list)

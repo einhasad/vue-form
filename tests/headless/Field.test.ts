@@ -309,6 +309,21 @@ describe('Field', () => {
     expect(f.validate()).toEqual([])
   })
 
+  // JavaScript callers and `any` reach removeValidator with a value that is not a function.
+  it.each([{ value: undefined }, { value: null }, { value: 'required' }, { value: 5 }, { value: {} }])(
+    'removeValidator($value) changes nothing and does not throw, as in 0.4.0',
+    ({ value }) => {
+      const blank: Validator = (v) => (v ? undefined : { message: 'blank' })
+      const fromArray = new Field('name', [blank], '')
+      const fromGetter = new Field('name', () => [blank], '')
+
+      expect(() => fromArray.removeValidator(value as never)).not.toThrow()
+      expect(() => fromGetter.removeValidator(value as never)).not.toThrow()
+      expect(fromArray.validate()).toEqual([{ message: 'blank' }])
+      expect(fromGetter.validate()).toEqual([{ message: 'blank' }])
+    },
+  )
+
   it('removeValidator removes every occurrence of that validator only', () => {
     const a: Validator = () => ({ message: 'a' })
     const b: Validator = () => ({ message: 'b' })

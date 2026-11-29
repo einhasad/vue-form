@@ -163,6 +163,20 @@ describe('fuzz: minDate / maxDate', () => {
       expect(rules.maxDate(bound)(after)?.key).toBe('maxDate')
     }
   })
+  it('a date-only bound covers its whole local day', () => {
+    const pad = (part: number) => String(part).padStart(2, '0')
+    for (let i = 0; i < N; i++) {
+      const moment = faker.date.between({ from: '2000-01-01T00:00:00Z', to: '2040-01-01T00:00:00Z' })
+      const dayText = `${moment.getFullYear()}-${pad(moment.getMonth() + 1)}-${pad(moment.getDate())}`
+      const nextDay = new Date(moment.getFullYear(), moment.getMonth(), moment.getDate() + 1)
+      const dayBefore = new Date(nextDay.getTime() - 2 * day - faker.number.int({ min: 0, max: 400 * day }))
+      expect(rules.maxDate(dayText)(moment), `${moment.toISOString()} <= ${dayText}`).toBeUndefined()
+      expect(rules.minDate(dayText)(moment), `${moment.toISOString()} >= ${dayText}`).toBeUndefined()
+      expect(rules.maxDate(dayText)(nextDay)?.key).toBe('maxDate')
+      expect(rules.minDate(dayText)(dayBefore)?.key).toBe('minDate')
+    }
+  })
+
   it('date-only text compares by calendar day', () => {
     for (let i = 0; i < N; i++) {
       const [first, second] = [faker.date.past({ years: 30 }), faker.date.future({ years: 30 })]

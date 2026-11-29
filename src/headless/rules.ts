@@ -93,15 +93,34 @@ const localMidnight = (year: number, month: number, day: number): number => {
   return date.getTime()
 }
 
+interface IsoDate {
+  year: number
+  month: number
+  day: number
+  dateOnly: boolean
+}
+
+const readIsoDate = (text: string): IsoDate | undefined => {
+  const parts = ISO_DATE.exec(text)
+  if (!parts) return undefined
+  const [year, month, day] = [Number(parts[1]), Number(parts[2]) - 1, Number(parts[3])]
+  return isCalendarDay(year, month, day) ? { year, month, day, dateOnly: parts[4] === undefined } : undefined
+}
+
 // Date.parse reads date-only text as UTC midnight, while a date picker gives a
 // local Date: the same day would then differ by the timezone offset. Date-only
 // text is local midnight here, like a date-time without an offset.
 const parseIsoDate = (text: string): number => {
-  const parts = ISO_DATE.exec(text)
-  if (!parts) return NaN
-  const [year, month, day] = [Number(parts[1]), Number(parts[2]) - 1, Number(parts[3])]
-  if (!isCalendarDay(year, month, day)) return NaN
-  return parts[4] === undefined ? localMidnight(year, month, day) : Date.parse(text)
+  const iso = readIsoDate(text)
+  if (!iso) return NaN
+  return iso.dateOnly ? localMidnight(iso.year, iso.month, iso.day) : Date.parse(text)
+}
+
+// A date-only bound names its whole local day, which ends where the next day
+// starts. A bound that carries a time is one instant and has no such day.
+const dayAfterDateOnly = (bound: unknown): number | undefined => {
+  const iso = typeof bound === 'string' ? readIsoDate(bound) : undefined
+  return iso?.dateOnly ? localMidnight(iso.year, iso.month, iso.day + 1) : undefined
 }
 
 // No date library: Date, epoch milliseconds, ISO 8601 text and any object
@@ -124,7 +143,7 @@ const dateRule =
   (
     key: 'minDate' | 'maxDate',
     param: 'min' | 'max',
-    outOfRange: (value: number, limit: number) => boolean,
+    outOfRange: (value: number, limit: number, dayAfterLimit: number | undefined) => boolean,
   ) =>
   (bound: unknown, attr = '', override?: string, options: DateRuleOptions = {}): SyncValidator =>
   (v) => {
@@ -133,7 +152,9 @@ const dateRule =
     const current: unknown = typeof bound === 'function' ? bound() : bound
     const value = toTime(parse(v))
     const limit = toTime(parse(current))
-    if (!Number.isFinite(value) || !Number.isFinite(limit) || !outOfRange(value, limit)) return undefined
+    if (!Number.isFinite(value) || !Number.isFinite(limit)) return undefined
+    const dayAfterLimit = options.parse ? undefined : dayAfterDateOnly(current)
+    if (!outOfRange(value, limit, dayAfterLimit)) return undefined
     const format = options.format ?? describeBound
     return fail(key, override ?? getStrings()[key], attr, { [param]: format(current) })
   }
@@ -141,11 +162,14 @@ const dateRule =
 /**
  * `min` / `max` is anything the parser reads, or a getter of it that is
  * called on every validation (a range between two fields). Values and bounds
- * that are not dates pass.
+ * that are not dates pass. A date-only bound ('2026-03-10') is the whole local
+ * day, a bound with a time is one instant.
  */
 export const minDate = dateRule('minDate', 'min', (value, limit) => value < limit)
 
-export const maxDate = dateRule('maxDate', 'max', (value, limit) => value > limit)
+export const maxDate = dateRule('maxDate', 'max', (value, limit, dayAfterLimit) =>
+  dayAfterLimit === undefined ? value > limit : value >= dayAfterLimit,
+)
 
 export const pattern = (re: RegExp, attr = '', override?: string): SyncValidator => {
   const matcher = new RegExp(re)

@@ -632,7 +632,7 @@
               <tr>
                 <td><code>minDate</code> / <code>maxDate</code></td>
                 <td><code>(bound, attr?, override?, options?)</code></td>
-                <td>Date not earlier / not later than <code>bound</code> (the bound itself passes). No date library: reads <code>Date</code>, epoch milliseconds, ISO 8601 text and dayjs-like objects. Date-only text (<code>2026-03-10</code>) is local midnight of that day, the value a date picker gives. <code>options.parse</code> injects another parser, <code>options.format</code> words the bound in the message. <code>bound</code> may be a getter read on every validation. Values and bounds that are not dates pass.</td>
+                <td>Date not earlier / not later than <code>bound</code> (the bound itself passes). No date library: reads <code>Date</code>, epoch milliseconds, ISO 8601 text and dayjs-like objects. Date-only text (<code>2026-03-10</code>) is local time: as a value it is midnight of that day, as a bound it is the whole day, so <code>maxDate('2026-03-10')</code> accepts March 10, 23:59. A bound with a time (a <code>Date</code>, ISO text with a time) is an exact instant. <code>options.parse</code> injects another parser, <code>options.format</code> words the bound in the message. <code>bound</code> may be a getter read on every validation. Values and bounds that are not dates pass.</td>
               </tr>
               <tr>
                 <td><code>integer</code></td>

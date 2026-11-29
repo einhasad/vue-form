@@ -242,6 +242,7 @@ formCtx.setFormErrors(unmatched)
 - The error goes to **every** registered field with that attribute, so two widgets that share an attribute both show it. (`setFieldErrors` reaches only the first one.)
 - Several entries for one attribute become several errors on the field, in list order. Extra properties (`key`, your own) are kept on the error; `attribute` is dropped.
 - Matched fields get their errors replaced; the other fields are not touched. The errors live like any server error (see above).
+- A field registered with an empty attribute (`''`) never matches; an entry with an empty attribute comes back unmatched.
 - It returns the entries no field matched, unchanged and in list order. They are valid `FieldError`s, so `setFormErrors(unmatched)` shows them; nothing is set on the form by `applyErrors` itself.
 - `normalize(attribute)` is applied to both sides before comparing: to each entry's attribute and to each field's attribute. Use it when the server names fields differently, for example `Parts[0].sku` for a field registered as `parts-0-sku`:
 

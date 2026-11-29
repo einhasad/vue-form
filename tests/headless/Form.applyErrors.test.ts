@@ -92,6 +92,25 @@ describe('Form.applyErrors', () => {
     expect(fields[0].errors).toEqual([])
   })
 
+  it('a field registered without an attribute never matches: an entry with an empty attribute comes back unmatched', () => {
+    const { form, fields } = formWith('', 'name', '')
+    const list = [
+      { attribute: '', message: 'Request is invalid' },
+      { attribute: 'name', message: 'Name is taken' },
+    ]
+    expect(form.applyErrors(list)).toEqual([list[0]])
+    expect(fields[0].errors).toEqual([])
+    expect(fields[2].errors).toEqual([])
+    expect(fields[1].errors).toEqual([{ message: 'Name is taken' }])
+  })
+
+  it('a field without an attribute does not match an entry that normalize turns into an empty attribute', () => {
+    const { form, fields } = formWith('')
+    const list = [{ attribute: 'data.', message: 'Request is invalid' }]
+    expect(form.applyErrors(list, { normalize: (attribute) => attribute.replace(/^data\./, '') })).toEqual(list)
+    expect(fields[0].errors).toEqual([])
+  })
+
   it('an empty list changes nothing', () => {
     const { form, fields } = formWith('name')
     fields[0].setErrors([{ message: 'kept' }])

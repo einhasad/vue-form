@@ -463,7 +463,7 @@
               <tr>
                 <td><code>onBlur(value?)</code></td>
                 <td><code>(unknown?) =&gt; FieldError[]</code></td>
-                <td>Same as <code>validate(value?)</code>. Bind it to the control's <code>blur</code>; the event it receives is ignored. Skips validation with <code>validateOn: 'submit'</code> and while the form's <code>submitIntent</code> is on.</td>
+                <td>Same as <code>validate(value?)</code>. Bind it to the control's <code>blur</code>; the event it receives is ignored. A value must have the model's type: a DOM string for a number or date model counts as an edit and drops a server error, so call <code>onBlur()</code> there. Skips validation with <code>validateOn: 'submit'</code> and while the form's <code>submitIntent</code> is on.</td>
               </tr>
             </tbody>
           </table>

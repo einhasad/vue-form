@@ -150,6 +150,14 @@ describe('useField: validating a value that has not reached the model yet', () =
     expect(api.validate('Grace')).toEqual([])
   })
 
+  it('onBlur with the DOM string of a non-string model counts as an edit and drops a server error; onBlur() keeps it', () => {
+    const { api, ctx } = mountWidget(5)
+    ctx.setFieldErrors('name', [{ message: 'quantity exceeds stock' }])
+    expect(api.onBlur()).toEqual([{ message: 'quantity exceeds stock' }])
+    expect(api.onBlur(5)).toEqual([{ message: 'quantity exceeds stock' }])
+    expect(api.onBlur('5')).toEqual([])
+  })
+
   it('validateAsync(value) awaits the validators for the passed value', async () => {
     const { api } = mountWidget('free', { asyncRule: true })
     expect(await api.validateAsync('taken')).toEqual([{ message: 'busy' }])

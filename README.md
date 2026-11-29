@@ -181,7 +181,7 @@ Everything below is imported from `@einhasad-vue/vue-form` unless a subpath is n
 | `firstError` | `ComputedRef<FieldError \| undefined>` | `errors[0]`. |
 | `validate(value?)` | `(value?: unknown) => FieldError[]` | Sync pass (see [Async validators](#async-validators)). Without an argument it validates the current model value; with one it validates that value. |
 | `validateAsync(value?)` | `(value?: unknown) => Promise<FieldError[]>` | Awaits every validator; same optional `value`. |
-| `onBlur(value?)` | `(value?: unknown) => FieldError[]` | Same as `validate(value?)`; bind it to the control's `blur`. It skips validation and returns the current errors with `validateOn: 'submit'` and while the form's [`submitIntent`](#submit-intent) is on. |
+| `onBlur(value?)` | `(value?: unknown) => FieldError[]` | Same as `validate(value?)`; bind it to the control's `blur`. Do not pass a DOM string for a non-string model (see below). It skips validation and returns the current errors with `validateOn: 'submit'` and while the form's [`submitIntent`](#submit-intent) is on. |
 
 Once a field shows errors, it re-validates (sync) on every model change, so errors update as the user types.
 
@@ -199,6 +199,7 @@ function onInput(event: Event) {
 - A DOM event argument is ignored, so `@blur="f.onBlur"` and `@change="f.validate"` keep validating the model value.
 - Any other first argument is the value, also when the function is passed as a callback: `watch(source, f.validate)` validates the watched value and `list.forEach(f.validate)` each item. To validate the model there, wrap it: `watch(source, () => f.validate())`.
 - The passed value is treated like an edit: when it differs from the value the field had, server errors are dropped. The next validation without an argument reads the model again.
+- So pass the value in the model's own type. `onBlur(event.target.value)` hands over the DOM string; for a model that is a number, a date or an object, `'5'` is not `5`: the blur counts as an edit, a server error on the field is dropped and the rules run against the string. For a non-string model call `onBlur()` without a value (or pass the parsed value).
 
 `useField` does not require a form. Without a `useProvideForm` ancestor it registers nowhere, but `validate`, `validateAsync`, `onBlur`, `errors`, `isInvalid` and `firstError` behave exactly as inside a form — so the same widget works standalone (filters, toolbars, unit tests).
 

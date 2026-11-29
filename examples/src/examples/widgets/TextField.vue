@@ -32,7 +32,7 @@ const value = computed<string>({
 })
 
 const f = useField({
-  attribute: props.attribute,
+  attribute: () => props.attribute,
   modelValue: value,
   validators: () => props.validators,
 })

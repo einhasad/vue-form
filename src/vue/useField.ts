@@ -15,7 +15,7 @@ import type { FieldError, FieldHandle, Validator } from '../headless/types'
 import { useFormOptional } from './useForm'
 
 export interface UseFieldOptions {
-  attribute: string
+  attribute: MaybeRefOrGetter<string>
   modelValue: Ref<unknown>
   validators?: MaybeRefOrGetter<Validator[] | undefined>
 }
@@ -43,7 +43,7 @@ export function useField(opts: UseFieldOptions): UseFieldReturn {
   // A plain array is copied once; a ref or getter is read at each validation.
   const validators = opts.validators
   const field = new Field(
-    opts.attribute,
+    toValue(opts.attribute),
     isRef(validators) || typeof validators === 'function'
       ? () => toValue(validators) ?? []
       : validators ?? [],
@@ -127,8 +127,31 @@ export function useField(opts: UseFieldOptions): UseFieldReturn {
 
   // Without a form the field still validates locally; it just isn't registered.
   if (formCtx) {
-    onMounted(() => formCtx.register(handle))
-    onUnmounted(() => formCtx.unregister(handle))
+    let registered = false
+    onMounted(() => {
+      formCtx.register(handle)
+      registered = true
+    })
+    onUnmounted(() => {
+      registered = false
+      formCtx.unregister(handle)
+    })
+
+    // Rows that build their attribute from an index get a new one when a row
+    // above is removed. Registering again keeps the field's position and lets
+    // the form re-match pattern validators. Sync, so a lookup by the new
+    // attribute works as soon as the source changes.
+    const attribute = opts.attribute
+    if (isRef(attribute) || typeof attribute === 'function') {
+      watch(
+        () => toValue(attribute),
+        (renamed) => {
+          handle.attribute = renamed
+          if (registered) formCtx.register(handle)
+        },
+        { flush: 'sync' },
+      )
+    }
   }
 
   return {

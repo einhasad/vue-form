@@ -385,8 +385,8 @@
             <tbody>
               <tr>
                 <td><code>attribute</code></td>
-                <td><code>string</code></td>
-                <td>The field's name in the form; dotted paths allowed (<code>parts.0.sku</code>). Read once at setup.</td>
+                <td><code>MaybeRefOrGetter&lt;string&gt;</code></td>
+                <td>The field's name in the form; dotted paths allowed (<code>parts.0.sku</code>). A plain string is read once. With a ref, computed or getter the field re-registers when the attribute changes: same position, same errors, pattern validators re-matched; see <a href="#array-fields">Array fields</a>.</td>
               </tr>
               <tr>
                 <td><code>modelValue</code></td>
@@ -525,7 +525,7 @@
               <tr>
                 <td><code>register(h)</code> / <code>unregister(h)</code></td>
                 <td><code>(FieldHandle) =&gt; void</code></td>
-                <td><code>useField</code> calls these for you. Call them yourself only for a hand-written <code>FieldHandle</code>.</td>
+                <td><code>useField</code> calls these for you. Call them yourself only for a hand-written <code>FieldHandle</code>. <code>register</code> on a registered handle keeps its position and re-matches pattern validators; <code>unregister</code> takes them back.</td>
               </tr>
               <tr>
                 <td><code>formErrors</code></td>
@@ -984,6 +984,13 @@
           and you have an array field. Pair with
           <code>addFieldValidatorsByPattern("parts.*.sku", […])</code> and the rules
           apply to every row — including ones added later.
+        </p>
+        <p>
+          Rows are keyed by a stable id and the widget passes its attribute as a getter
+          (<code>attribute: () =&gt; props.attribute</code>). Remove a row and the rows below
+          keep their errors and re-register under the new index, so a server error for
+          <code>parts.0.sku</code> always lands on the first row you see. Try it: press
+          <em>Server error on last row</em>, then remove the first row.
         </p>
         <ExampleFrame
           file="ArrayFieldsExample.vue"

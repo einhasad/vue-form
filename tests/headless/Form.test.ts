@@ -161,22 +161,104 @@ describe('Form', () => {
       expect(f.errors).toEqual([{ message: 'inline' }, { message: 'pattern' }])
     })
 
-    it('a field re-registering picks up patterns again (no double-apply on same instance)', () => {
+    it('a field re-registering picks up the pattern once: unregister takes the pattern validators back', () => {
       const form = new Form()
       form.addFieldValidatorsByPattern('parts.*.sku', [
         () => ({ message: 'p' }),
       ])
-      const f = new Field('parts.0.sku')
+      const f = new Field('parts.0.sku', [() => ({ message: 'inline' })])
       form.register(f)
-      f.validate()
-      expect(f.errors).toEqual([{ message: 'p' }])
+      expect(f.validate()).toEqual([{ message: 'inline' }, { message: 'p' }])
       form.unregister(f)
-      // Re-register: pattern is applied again, so the same instance now has
-      // two copies of the pattern validator. Documented as additive behavior.
+      expect(f.validate()).toEqual([{ message: 'inline' }])
       form.register(f)
-      f.validate()
-      expect(f.errors).toEqual([{ message: 'p' }, { message: 'p' }])
+      expect(f.validate()).toEqual([{ message: 'inline' }, { message: 'p' }])
     })
+
+    describe('registering a handle that is already registered', () => {
+      function namedHandle(attribute: string): FieldHandle & { validators: Validator[] } {
+        const validators: Validator[] = []
+        return {
+          attribute,
+          errors: [],
+          validators,
+          validate: () => [],
+          validateAsync: async () => [],
+          setValidators: () => undefined,
+          addValidator: (v) => {
+            validators.push(v)
+          },
+          removeValidator: (v) => {
+            validators.splice(validators.indexOf(v), 1)
+          },
+          setErrors: () => undefined,
+          addError: () => undefined,
+          clearErrors: () => undefined,
+        }
+      }
+
+      it('keeps one entry at the same position', () => {
+        const form = new Form()
+        const a = namedHandle('a')
+        const b = namedHandle('b')
+        form.register(a)
+        form.register(b)
+        form.register(a)
+        expect(form.getFields()).toEqual([a, b])
+      })
+
+      it('re-matches the patterns for the changed attribute', () => {
+        const form = new Form()
+        form.addFieldValidatorsByPattern('parts.*.sku', [() => ({ message: 'sku' })])
+        form.addFieldValidatorsByPattern('parts.*.qty', [() => ({ message: 'qty' }), () => ({ message: 'qty-2' })])
+        const h = namedHandle('parts.0.sku')
+        form.register(h)
+        expect(h.validators).toHaveLength(1)
+
+        h.attribute = 'parts.0.qty'
+        form.register(h)
+        expect(h.validators.map((v) => v(''))).toEqual([{ message: 'qty' }, { message: 'qty-2' }])
+        expect(form.getField('parts.0.qty')).toBe(h)
+        expect(form.getField('parts.0.sku')).toBeUndefined()
+
+        h.attribute = 'note'
+        form.register(h)
+        expect(h.validators).toEqual([])
+      })
+
+      it('a disposer still removes its validators from a handle whose attribute changed since', () => {
+        const form = new Form()
+        const dispose = form.addFieldValidatorsByPattern('parts.*.sku', [() => ({ message: 'sku' })])
+        const h = namedHandle('parts.0.sku')
+        form.register(h)
+        h.attribute = 'note'
+        dispose()
+        expect(h.validators).toEqual([])
+      })
+
+      it('a pattern added later reaches the handle once and is taken back on unregister', () => {
+        const form = new Form()
+        const h = namedHandle('parts.0.sku')
+        form.register(h)
+        form.addFieldValidatorsByPattern('parts.*.sku', [() => ({ message: 'sku' })])
+        form.register(h)
+        expect(h.validators).toHaveLength(1)
+        form.unregister(h)
+        expect(h.validators).toEqual([])
+      })
+    })
+
+    it('unregister of a handle that is not registered changes nothing', () => {
+      const form = new Form()
+      form.addFieldValidatorsByPattern('parts.*.sku', [() => ({ message: 'p' })])
+      const registered = new Field('parts.0.sku')
+      const stranger = new Field('parts.1.sku', [() => ({ message: 'own' })])
+      form.register(registered)
+      form.unregister(stranger)
+      expect(form.getFields()).toEqual([registered])
+      expect(stranger.validate()).toEqual([{ message: 'own' }])
+    })
+
     describe('disposer', () => {
       const skuBad: Validator = () => ({ message: 'sku-bad' })
 
@@ -257,6 +339,8 @@ describe('Form', () => {
         const dispose = form.addFieldValidatorsByPattern('parts.*.sku', [skuBad])
         expect(added).toHaveLength(1)
         expect(() => dispose()).not.toThrow()
+        form.addFieldValidatorsByPattern('parts.*.sku', [skuBad])
+        expect(() => form.unregister(handle)).not.toThrow()
       })
     })
   })

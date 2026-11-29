@@ -164,6 +164,24 @@ describe('ant-design FormField', () => {
     expect(ctxHolder.ctx.validateAll()).toBe(true)
   })
 
+  it('follows a changed attribute prop: the form finds the field under the new attribute and the id stays', async () => {
+    const index = ref(1)
+    let slotField!: FormFieldBinding
+    const { ctxHolder } = mountWithForm(() => () =>
+      h(FormField, { modelValue: '', attribute: `parts.${index.value}.sku` }, {
+        default: ({ field }: { field: FormFieldBinding }) => {
+          slotField = field
+          return h('input')
+        },
+      }),
+    )
+    const idBefore = slotField.id
+    index.value = 0
+    await nextTick()
+    expect(ctxHolder.ctx.fields.value.map((f) => f.attribute)).toEqual(['parts.0.sku'])
+    expect(slotField.id).toBe(idBefore)
+  })
+
   it('links the label to the slotted control through field.id', () => {
     let slotField!: FormFieldBinding
     const { wrapper } = mountWithForm(() => () =>

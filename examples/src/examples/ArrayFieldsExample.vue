@@ -3,10 +3,12 @@ import { onMounted, ref } from 'vue'
 import { useProvideForm, rules } from '@einhasad-vue/vue-form'
 import TextField from './widgets/TextField.vue'
 
-interface Part { sku: string; qty: string }
+interface Part { id: number; sku: string; qty: string }
 
 const form = useProvideForm()
-const parts = ref<Part[]>([{ sku: '', qty: '1' }])
+let nextId = 1
+const newPart = (): Part => ({ id: nextId++, sku: '', qty: '1' })
+const parts = ref<Part[]>([newPart(), newPart()])
 
 // Server-driven rules for *every* row, present and future.
 onMounted(() => {
@@ -20,8 +22,14 @@ onMounted(() => {
   ])
 })
 
-function addRow() { parts.value.push({ sku: '', qty: '1' }) }
+function addRow() { parts.value.push(newPart()) }
 function removeRow(i: number) { parts.value.splice(i, 1) }
+
+// What a 422 handler does with { field: 'parts.<last>.sku', message }.
+function rejectLastRow() {
+  const last = parts.value.length - 1
+  form.setFieldErrors(`parts.${last}.sku`, [{ message: `Server: SKU of row ${last + 1} is discontinued` }])
+}
 
 function check() {
   form.clearErrors()
@@ -49,7 +57,7 @@ function check() {
       <tbody>
         <tr
           v-for="(row, i) in parts"
-          :key="i"
+          :key="row.id"
         >
           <td>
             <TextField
@@ -88,6 +96,14 @@ function check() {
         @click="addRow"
       >
         + Add row
+      </button>
+      <button
+        type="button"
+        class="ds-btn ds-btn--outline ds-btn--sm"
+        :disabled="!parts.length"
+        @click="rejectLastRow"
+      >
+        Server error on last row
       </button>
       <button
         type="submit"

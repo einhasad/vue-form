@@ -127,8 +127,13 @@ const value = computed<string>({
   get: () => props.modelValue ?? '',
   set: (v) => emit('update:modelValue', v),
 })
-// A getter is read at each validation, so a changed `validators` prop takes effect.
-const f = useField({ attribute: props.attribute, modelValue: value, validators: () => props.validators })
+// Getters keep the field in step with its props: a changed `attribute` re-registers
+// the field, and `validators` is read at each validation.
+const f = useField({
+  attribute: () => props.attribute,
+  modelValue: value,
+  validators: () => props.validators,
+})
 
 // Ids must be unique on the page; on Vue >= 3.5 you can use useId() instead.
 const id = `field-${props.attribute.replace(/[^\w-]/g, '_')}`
@@ -163,7 +168,7 @@ Everything below is imported from `@einhasad-vue/vue-form` unless a subpath is n
 
 `useField` options (`UseFieldOptions`):
 
-- `attribute: string` — the field's name in the form, dotted paths allowed (`parts.0.sku`). **Read once** when `useField` runs.
+- `attribute: MaybeRefOrGetter<string>` — the field's name in the form, dotted paths allowed (`parts.0.sku`). A plain string is **read once**. With a ref, computed or getter the field **re-registers when the attribute changes**: the form finds it under the new attribute at once, its position among the fields and its errors are kept, and pattern validators are re-matched. See [Array fields](#array-fields).
 - `modelValue: Ref<unknown>` — the field's value; usually a writable `computed` over your `v-model` prop. Read on every validation.
 - `validators?: MaybeRefOrGetter<Validator[] | undefined>` — a plain array is **copied once** when `useField` runs; a ref, computed or getter is **read at each validation**. See [Changing rules at runtime](#changing-rules-at-runtime).
 
@@ -213,7 +218,7 @@ function onInput(event: Event) {
 | `fields` | `Ref<FieldHandle[]>` — reactive list of registered fields. |
 | `formErrors` | `Ref<FieldError[]>` — form-level errors. |
 | `loading` | `Ref<boolean>` — a flag for your submit flow. The library never sets it. |
-| `register(handle)` / `unregister(handle)` | Called by `useField`. Use them only to register a custom `FieldHandle` implementation. |
+| `register(handle)` / `unregister(handle)` | Called by `useField`. Use them only to register a custom `FieldHandle` implementation. `register` on a handle that is already registered keeps its position and re-matches the pattern validators (call it after changing `handle.attribute`); `unregister` takes the pattern validators back. |
 
 Removing or replacing validators does not re-validate; current errors stay until the next validation.
 
@@ -284,7 +289,7 @@ Types: `Validator` (sync or async), `SyncValidator`, `FieldError` (`{ message: s
 
 ### Changing rules at runtime
 
-`attribute` is read once when the field mounts. `validators` can follow your state:
+`validators` can follow your state:
 
 - A **plain array** is copied once when `useField` runs. Replacing or mutating it later has no effect.
 - A **ref, computed or getter** is read at each validation, so the rules follow props and other state:
@@ -305,7 +310,7 @@ const emit = defineEmits<{ 'update:modelValue': [string] }>()
 const value = computed({ get: () => props.modelValue, set: (v) => emit('update:modelValue', v) })
 
 const f = useField({
-  attribute: props.attribute,
+  attribute: () => props.attribute,
   modelValue: value,
   validators: () => [
     ...(props.required ? [rules.required(props.label)] : []),
@@ -402,7 +407,7 @@ No Vue import at runtime. Same `Form` / `Field` classes the Vue layer composes. 
 
 | Method | Signature |
 | --- | --- |
-| `register(handle)` / `unregister(handle)` | `(FieldHandle): void` — `register` also applies matching pattern validators. |
+| `register(handle)` / `unregister(handle)` | `(FieldHandle): void` — `register` also applies matching pattern validators; `unregister` removes them from the handle again. Registering a handle that is already registered keeps its position and re-matches the patterns for its current `attribute`. |
 | `getField(attribute)` | `(string): FieldHandle \| undefined` |
 | `getFields()` | `(): FieldHandle[]` — a copy of the registered list. |
 | `validateAll()` / `validateAllAsync()` | `(): boolean` / `(): Promise<boolean>` — `true` when no field has errors. |
@@ -494,7 +499,7 @@ const categories = [
 | Prop | Type | Meaning |
 | --- | --- | --- |
 | `modelValue` (`v-model`) | `unknown` | The field's value. |
-| `attribute` | `string` | Field name in the form. Read once at mount. |
+| `attribute` | `string` | Field name in the form. When it changes, the field re-registers under the new attribute; `field.id` stays the same. |
 | `label` | `string \| false` | Label text. Omit it or pass `false` for no label — then give the control an `aria-label`. |
 | `required` | `boolean` | Shows antd's required mark only. It adds no validator — pass `rules.required()` too. |
 | `validators` | `Validator[]` | Read at each validation, so a changed array takes effect; see [Changing rules at runtime](#changing-rules-at-runtime). |
@@ -583,29 +588,50 @@ onUnmounted(() => {
 There is no `<NestedForm>`. Render `v-for` with a dotted attribute path and you have it (`TextInput` is the widget from [Mental model](#mental-model), `liveRows` the getter object from [Changing rules at runtime](#changing-rules-at-runtime)):
 
 ```vue
-<button type="button" @click="rows.push({ sku: '', qty: '1' })">Add row</button>
-<table>
-  <thead><tr><th>SKU</th><th>Qty</th><th>Actions</th></tr></thead>
-  <tbody>
-    <tr v-for="(row, i) in rows" :key="i">
-      <td>
-        <TextInput
-          v-model="row.sku"
-          :attribute="`parts.${i}.sku`"
-          :label="`SKU, row ${i + 1}`"
-          :validators="[rules.uniqueIn(liveRows, i, 'sku')]"
-        />
-      </td>
-      <td>
-        <TextInput v-model="row.qty" :attribute="`parts.${i}.qty`" :label="`Qty, row ${i + 1}`" />
-      </td>
-      <td><button type="button" @click="rows.splice(i, 1)">Delete row {{ i + 1 }}</button></td>
-    </tr>
-  </tbody>
-</table>
+<script setup lang="ts">
+import { ref } from 'vue'
+import { rules, useProvideForm } from '@einhasad-vue/vue-form'
+import TextInput from './widgets/TextInput.vue'
+
+type Part = { id: number; sku: string; qty: string }
+
+useProvideForm()
+let nextId = 1
+const rows = ref<Part[]>([{ id: nextId++, sku: '', qty: '1' }])
+const liveRows = {
+  get value() {
+    return rows.value
+  },
+}
+</script>
+
+<template>
+  <button type="button" @click="rows.push({ id: nextId++, sku: '', qty: '1' })">Add row</button>
+  <table>
+    <thead><tr><th>SKU</th><th>Qty</th><th>Actions</th></tr></thead>
+    <tbody>
+      <tr v-for="(row, i) in rows" :key="row.id">
+        <td>
+          <TextInput
+            v-model="row.sku"
+            :attribute="`parts.${i}.sku`"
+            :label="`SKU, row ${i + 1}`"
+            :validators="[rules.uniqueIn(liveRows, i, 'sku')]"
+          />
+        </td>
+        <td>
+          <TextInput v-model="row.qty" :attribute="`parts.${i}.qty`" :label="`Qty, row ${i + 1}`" />
+        </td>
+        <td><button type="button" @click="rows.splice(i, 1)">Delete row {{ i + 1 }}</button></td>
+      </tr>
+    </tbody>
+  </table>
+</template>
 ```
 
-Rows are keyed by index on purpose: `attribute` and the `uniqueIn` index are read once at mount, so the component at index `i` must stay the field `parts.${i}.*`.
+**Key the rows by something stable and pass the attribute as a getter.** The widget above calls `useField({ attribute: () => props.attribute, validators: () => props.validators, … })`. When a row is deleted, the rows below keep their components, with their errors, and re-register under the new index: `parts.2.sku` becomes `parts.1.sku`. Pattern validators and server 422 paths keep matching the row the user sees.
+
+A widget that passes `attribute` as a plain string reads it once. With stable keys its rows then keep the index they were mounted with: after deleting row 0, a server error for `parts.0.sku` finds no field. For such a widget key the rows by index (`:key="i"`), so the component at index `i` stays the field `parts.${i}.*`.
 
 Pair with `addFieldValidatorsByPattern('parts.*.sku', …)` and the schema-driven rules apply to every row, present and future. Server 422 errors with dotted field paths (`parts.0.sku`) attach to the right row via `setFieldErrors`.
 

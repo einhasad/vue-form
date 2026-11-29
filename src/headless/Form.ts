@@ -26,20 +26,36 @@ const ownedCopy =
 export class Form {
   private fields: FieldHandle[] = []
   private patternValidators: PatternEntry[] = []
+  // What each registered handle received from patterns, so it can be taken
+  // back even after the handle's attribute changed.
+  private patternValidatorsOf = new Map<FieldHandle, Validator[]>()
 
+  /**
+   * A new field inherits validators from every pattern that matches its
+   * attribute. Registering a handle that is already registered keeps its
+   * position and re-matches the patterns — call it after changing the
+   * handle's attribute.
+   */
   register(h: FieldHandle): void {
-    // New field inherits validators from any pattern that matches its attribute.
-    for (const pv of this.patternValidators) {
-      if (pv.regex.test(h.attribute)) {
-        for (const v of pv.validators) h.addValidator(v)
-      }
-    }
-    this.fields.push(h)
+    if (this.fields.includes(h)) this.detachPatternValidators(h)
+    else this.fields.push(h)
+    const inherited = this.patternValidators
+      .filter((pv) => pv.regex.test(h.attribute))
+      .flatMap((pv) => pv.validators)
+    for (const v of inherited) h.addValidator(v)
+    this.patternValidatorsOf.set(h, inherited)
   }
 
   unregister(h: FieldHandle): void {
     const i = this.fields.indexOf(h)
-    if (i >= 0) this.fields.splice(i, 1)
+    if (i < 0) return
+    this.fields.splice(i, 1)
+    this.detachPatternValidators(h)
+  }
+
+  private detachPatternValidators(h: FieldHandle): void {
+    for (const v of this.patternValidatorsOf.get(h)!) h.removeValidator?.(v)
+    this.patternValidatorsOf.delete(h)
   }
 
   getField(attribute: string): FieldHandle | undefined {
@@ -109,6 +125,7 @@ export class Form {
     for (const f of this.fields) {
       if (entry.regex.test(f.attribute)) {
         for (const v of entry.validators) f.addValidator(v)
+        this.patternValidatorsOf.get(f)!.push(...entry.validators)
       }
     }
     return () => this.removePattern(entry)
@@ -118,10 +135,10 @@ export class Form {
     const i = this.patternValidators.indexOf(entry)
     if (i < 0) return
     this.patternValidators.splice(i, 1)
-    for (const f of this.fields) {
-      if (entry.regex.test(f.attribute)) {
-        for (const v of entry.validators) f.removeValidator?.(v)
-      }
+    for (const [f, inherited] of this.patternValidatorsOf) {
+      const fromEntry = inherited.filter((v) => entry.validators.includes(v))
+      for (const v of fromEntry) f.removeValidator?.(v)
+      this.patternValidatorsOf.set(f, inherited.filter((v) => !fromEntry.includes(v)))
     }
   }
 }

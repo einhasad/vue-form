@@ -329,6 +329,8 @@ Every factory returns a `SyncValidator`, `(value: unknown) => FieldError | undef
 | `minNum(n, attr?, override?)` | A number or numeric string is less than `n`. |
 | `maxNum(n, attr?, override?)` | A number or numeric string is greater than `n`. |
 | `between(min, max, attr?, override?)` | A number or numeric string is outside `min..max` (inclusive). |
+| `minDate(min, attr?, override?, options?)` | A date is earlier than `min`. `min` itself passes. See [Date rules](#date-rules). |
+| `maxDate(max, attr?, override?, options?)` | A date is later than `max`. `max` itself passes. |
 | `integer(attr?, override?)` | A number or numeric string is not an integer. |
 | `numeric(attr?, override?)` | The value is neither a finite number nor a decimal numeric string: `'abc'`, whitespace-only strings, hex / binary / octal literals (`'0x1f'`, `'0b1'`, `'0o7'`), `'Infinity'`, booleans and objects fail. |
 | `pattern(re, attr?, override?)` | A string does not match `re`. Non-strings pass. `/g` and `/y` regexes are safe; your regex object is not mutated. |
@@ -340,6 +342,40 @@ Every factory returns a `SyncValidator`, `(value: unknown) => FieldError | undef
 | `uniqueIn(siblings, currentIndex, key, override?)` | Another row of `siblings` (index ≠ `currentIndex`) has `row[key] === value`. `siblings` is an array or a ref-like `{ value: array }`. Message uses `{value}`, not `{attr}`. |
 
 The numeric rules `minNum`, `maxNum`, `between` and `integer` pass on non-numeric input (letters, whitespace-only strings, hex / binary / octal literals) — add `numeric()` to reject it.
+
+#### Date rules
+
+`minDate` / `maxDate` need no date library. The built-in parser reads:
+
+- a `Date`, and epoch milliseconds as a `number`;
+- ISO 8601 text: `2026-03-10`, `2026-03-10T14:30`, `2026-03-10T14:30:00.000Z`, `2026-03-10T14:30:00+02:00`. As with `Date`, a date without a time is UTC midnight and a date-time without an offset is local time, so compare like with like;
+- any object whose `valueOf()` returns epoch milliseconds: dayjs, moment and luxon objects.
+
+Everything else is not a date and **passes** (other text formats, numeric strings, a day that does not exist such as `2026-02-30`), the same way the numeric rules pass on non-numeric input. A bound that is empty or not a date also passes, so an unset "start" does not block "end".
+
+```ts
+rules.minDate('2026-01-01', 'Start') // fixed bound
+rules.minDate(() => data.value.start, 'End') // a getter is read at each validation: end >= start
+```
+
+`options` (`DateRuleOptions`):
+
+- `parse?: (value: unknown) => Date | number | null | undefined` (`DateParser`) — replaces the built-in parser for the value and the bound. Return `null`, `undefined` or an invalid `Date` for "not a date". This is where your date library or display format goes:
+
+```ts
+import dayjs from 'dayjs'
+import customParseFormat from 'dayjs/plugin/customParseFormat'
+import { rules, type DateParser } from '@einhasad-vue/vue-form'
+
+dayjs.extend(customParseFormat)
+const parseDmy: DateParser = (value) => {
+  const parsed = dayjs(String(value), 'DD.MM.YYYY', true)
+  return parsed.isValid() ? parsed.toDate() : undefined
+}
+const notBeforeMarch = rules.minDate('01.03.2026', 'Start', undefined, { parse: parseDmy })
+```
+
+- `format?: (bound: unknown) => string` — how the bound reads in the message (`{min}` / `{max}`). Without it a string bound is shown as given, a `Date` as its ISO text, anything else through `String()`.
 
 Roll your own:
 
@@ -360,7 +396,7 @@ const vinUnique: Validator = async (v) => {
 formCtx.addFieldValidator('vin', vinUnique)
 ```
 
-Types: `Validator` (sync or async), `SyncValidator`, `FieldError` (`{ message: string; key?: string; [extra: string]: unknown }`), `FieldHandle`, `AttributeError` (`{ attribute: string; message: string }`), `ApplyErrorsOptions` (`{ normalize?(attribute: string): string }`), `FieldArrayRow<T>`, `UseFieldArrayOptions<T>`, `SubmitOptions`, `SubmitIntentListeners`, `ValidateOn`.
+Types: `Validator` (sync or async), `SyncValidator`, `FieldError` (`{ message: string; key?: string; [extra: string]: unknown }`), `FieldHandle`, `AttributeError` (`{ attribute: string; message: string }`), `ApplyErrorsOptions` (`{ normalize?(attribute: string): string }`), `FieldArrayRow<T>`, `UseFieldArrayOptions<T>`, `SubmitOptions`, `SubmitIntentListeners`, `ValidateOn`, `DateParser`, `DateRuleOptions`.
 
 ### Changing rules at runtime
 
@@ -436,7 +472,7 @@ setStrings({
 | `resetStrings()` | Back to the English defaults. |
 | `interpolate(template, params)` | Replaces `{name}` placeholders; missing params become `''`. |
 
-`Strings` is an exported interface; `setStrings` takes `Partial<Strings>`, so overrides are type-checked. Keys: one per rule (`required`, `minLen`, `maxLen`, `minNum`, `maxNum`, `pattern`, `email`, `url`, `integer`, `numeric`, `between`, `lengthBetween`, `oneOf`, `sameAs`, `uuid`, `unique`), `fieldFallback` (the `{attr}` used when a rule gets no attribute name) and `errFormMissing` (thrown by `useForm()`). Placeholders: `{attr}`, `{min}`, `{max}`, `{values}` (`oneOf`), `{value}` (`unique`).
+`Strings` is an exported interface; `setStrings` takes `Partial<Strings>`, so overrides are type-checked. Keys: one per rule (`required`, `minLen`, `maxLen`, `minNum`, `maxNum`, `minDate`, `maxDate`, `pattern`, `email`, `url`, `integer`, `numeric`, `between`, `lengthBetween`, `oneOf`, `sameAs`, `uuid`, `unique`), `fieldFallback` (the `{attr}` used when a rule gets no attribute name) and `errFormMissing` (thrown by `useForm()`). Placeholders: `{attr}`, `{min}`, `{max}`, `{values}` (`oneOf`), `{value}` (`unique`).
 
 **Deprecated keys**, unused by the library and removed in 1.0: `uniqueServer`, `selectPlaceholder`, `searchPlaceholder`, `currencySymbol`, `nestedAddButton`, `nestedDeleteButton`, `nestedCloneButton`.
 

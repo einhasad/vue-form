@@ -68,6 +68,68 @@ export const maxNum =
       : undefined
   }
 
+export type DateParser = (value: unknown) => Date | number | null | undefined
+
+export interface DateRuleOptions {
+  parse?: DateParser
+  format?: (bound: unknown) => string
+}
+
+const ISO_DATE =
+  /^(\d{4})-(\d{2})-(\d{2})(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})?)?$/
+
+// Date.parse rolls '2026-02-30' over into March; such a day is not a date here.
+const parseIsoDate = (text: string): number => {
+  const parts = ISO_DATE.exec(text)
+  if (!parts) return NaN
+  const day = Number(parts[3])
+  const calendarDay = new Date(Date.UTC(Number(parts[1]), Number(parts[2]) - 1, day)).getUTCDate()
+  return calendarDay === day ? Date.parse(text) : NaN
+}
+
+// No date library: Date, epoch milliseconds, ISO 8601 text and any object
+// whose valueOf() is epoch milliseconds (dayjs, moment, luxon).
+const parseDate: DateParser = (value) => {
+  if (typeof value === 'number') return value
+  if (typeof value === 'string') return parseIsoDate(value)
+  if (typeof value !== 'object' || value === null) return NaN
+  const time: unknown = value.valueOf()
+  return typeof time === 'number' ? time : NaN
+}
+
+const toTime = (parsed: Date | number | null | undefined): number =>
+  parsed instanceof Date ? parsed.getTime() : parsed ?? NaN
+
+const describeBound = (bound: unknown): string =>
+  bound instanceof Date ? bound.toISOString() : String(bound)
+
+const dateRule =
+  (
+    key: 'minDate' | 'maxDate',
+    param: 'min' | 'max',
+    outOfRange: (value: number, limit: number) => boolean,
+  ) =>
+  (bound: unknown, attr = '', override?: string, options: DateRuleOptions = {}): SyncValidator =>
+  (v) => {
+    if (isEmpty(v)) return undefined
+    const parse = options.parse ?? parseDate
+    const current: unknown = typeof bound === 'function' ? bound() : bound
+    const value = toTime(parse(v))
+    const limit = toTime(parse(current))
+    if (!Number.isFinite(value) || !Number.isFinite(limit) || !outOfRange(value, limit)) return undefined
+    const format = options.format ?? describeBound
+    return fail(key, override ?? getStrings()[key], attr, { [param]: format(current) })
+  }
+
+/**
+ * `min` / `max` is anything the parser reads, or a getter of it that is
+ * called on every validation (a range between two fields). Values and bounds
+ * that are not dates pass.
+ */
+export const minDate = dateRule('minDate', 'min', (value, limit) => value < limit)
+
+export const maxDate = dateRule('maxDate', 'max', (value, limit) => value > limit)
+
 export const pattern = (re: RegExp, attr = '', override?: string): SyncValidator => {
   const matcher = new RegExp(re)
   return (v) => {

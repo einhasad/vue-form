@@ -34,3 +34,4 @@ export type {
 // Validator factories
 import * as rules from './headless/rules'
 export { rules }
+export type { DateParser, DateRuleOptions } from './headless/rules'

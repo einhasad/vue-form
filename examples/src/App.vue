@@ -630,6 +630,11 @@
                 <td>Number or numeric string within <code>min</code>..<code>max</code>, inclusive. Non-numeric values pass.</td>
               </tr>
               <tr>
+                <td><code>minDate</code> / <code>maxDate</code></td>
+                <td><code>(bound, attr?, override?, options?)</code></td>
+                <td>Date not earlier / not later than <code>bound</code> (the bound itself passes). No date library: reads <code>Date</code>, epoch milliseconds, ISO 8601 text and dayjs-like objects; <code>options.parse</code> injects another parser, <code>options.format</code> words the bound in the message. <code>bound</code> may be a getter read on every validation. Values and bounds that are not dates pass.</td>
+              </tr>
+              <tr>
                 <td><code>integer</code></td>
                 <td><code>(attr?, override?)</code></td>
                 <td>Number or numeric string must be a whole number. Non-numeric values pass.</td>
@@ -827,6 +832,16 @@
                 <td><code>{ normalize?(attribute) }</code>, the second argument of <code>applyErrors</code>.</td>
               </tr>
               <tr>
+                <td><code>DateParser</code></td>
+                <td>main, /headless</td>
+                <td><code>(value) =&gt; Date | number | null | undefined</code>, the <code>parse</code> option of <code>minDate</code> / <code>maxDate</code>.</td>
+              </tr>
+              <tr>
+                <td><code>DateRuleOptions</code></td>
+                <td>main, /headless</td>
+                <td><code>{ parse?, format? }</code>, the last argument of <code>minDate</code> / <code>maxDate</code>.</td>
+              </tr>
+              <tr>
                 <td><code>FieldHandle</code></td>
                 <td>main, /headless</td>
                 <td>What a form registers: <code>attribute</code>, <code>errors</code>, validate and error-setting methods.</td>
@@ -911,7 +926,9 @@
         <p>
           The everyday factories in one form: <code>rules.required</code>,
           <code>minLen</code>/<code>maxLen</code>, <code>minNum</code>/<code>maxNum</code>,
-          <code>pattern</code>, <code>email</code>. All return a <code>FieldError | undefined</code>.
+          <code>pattern</code>, <code>email</code>, and <code>minDate</code>/<code>maxDate</code>
+          with a getter bound (the end date may not be before the start date).
+          All return a <code>FieldError | undefined</code>.
           The <a href="#api">API reference</a> lists all {{ ruleCount }} factories.
         </p>
         <ExampleFrame

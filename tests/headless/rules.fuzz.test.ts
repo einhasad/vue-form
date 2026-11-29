@@ -139,6 +139,45 @@ describe('fuzz: between', () => {
   })
 })
 
+describe('fuzz: minDate / maxDate', () => {
+  const day = 24 * 60 * 60 * 1000
+  it('passes for dates on the allowed side of the bound, in every supported shape', () => {
+    for (let i = 0; i < N; i++) {
+      const bound = faker.date.between({ from: '2000-01-01T00:00:00Z', to: '2040-01-01T00:00:00Z' })
+      const later = new Date(bound.getTime() + faker.number.int({ min: 0, max: 400 * day }))
+      const earlier = new Date(bound.getTime() - faker.number.int({ min: 0, max: 400 * day }))
+      for (const shape of [later, later.toISOString(), later.getTime()]) {
+        expect(rules.minDate(bound)(shape), `${String(shape)} >= ${bound.toISOString()}`).toBeUndefined()
+      }
+      for (const shape of [earlier, earlier.toISOString(), earlier.getTime()]) {
+        expect(rules.maxDate(bound.toISOString())(shape), `${String(shape)} <= ${bound.toISOString()}`).toBeUndefined()
+      }
+    }
+  })
+  it('fails for dates on the wrong side of the bound', () => {
+    for (let i = 0; i < N; i++) {
+      const bound = faker.date.between({ from: '2000-01-01T00:00:00Z', to: '2040-01-01T00:00:00Z' })
+      const before = new Date(bound.getTime() - faker.number.int({ min: 1, max: 400 * day }))
+      const after = new Date(bound.getTime() + faker.number.int({ min: 1, max: 400 * day }))
+      expect(rules.minDate(bound)(before.toISOString())?.key).toBe('minDate')
+      expect(rules.maxDate(bound)(after)?.key).toBe('maxDate')
+    }
+  })
+  it('date-only text compares by calendar day', () => {
+    for (let i = 0; i < N; i++) {
+      const [first, second] = [faker.date.past({ years: 30 }), faker.date.future({ years: 30 })]
+        .map((d) => d.toISOString().slice(0, 10))
+        .sort()
+      expect(rules.minDate(first)(second)).toBeUndefined()
+      expect(rules.maxDate(second)(first)).toBeUndefined()
+      if (first !== second) {
+        expect(rules.minDate(second)(first)?.key).toBe('minDate')
+        expect(rules.maxDate(first)(second)?.key).toBe('maxDate')
+      }
+    }
+  })
+})
+
 describe('fuzz: lengthBetween', () => {
   it('passes for strings inside [min,max] length', () => {
     for (let i = 0; i < N; i++) {

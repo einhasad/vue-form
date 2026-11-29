@@ -10,6 +10,8 @@ const data = ref({
   email: '',
   age: '',
   zip: '',
+  start: '',
+  end: '',
 })
 
 function check() {
@@ -46,6 +48,20 @@ function check() {
       attribute="zip"
       label="ZIP (pattern \d{5})"
       :validators="[rules.pattern(/^\d{5}$/, 'ZIP', 'Must be 5 digits')]"
+    />
+    <TextField
+      v-model="data.start"
+      attribute="start"
+      type="date"
+      label="Start date (minDate 2026-01-01)"
+      :validators="[rules.minDate('2026-01-01', 'Start date')]"
+    />
+    <TextField
+      v-model="data.end"
+      attribute="end"
+      type="date"
+      label="End date (not before the start date, maxDate 2030-12-31)"
+      :validators="[rules.minDate(() => data.start, 'End date'), rules.maxDate('2030-12-31', 'End date')]"
     />
     <TextField
       v-model="data.bio"

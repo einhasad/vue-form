@@ -4,6 +4,8 @@ export interface Strings {
   maxLen: string
   minNum: string
   maxNum: string
+  minDate: string
+  maxDate: string
   pattern: string
   email: string
   url: string
@@ -39,6 +41,8 @@ export const en: Readonly<Strings> = {
   maxLen: '{attr} should contain at most {max} characters',
   minNum: '{attr} must be no less than {min}',
   maxNum: '{attr} must be no greater than {max}',
+  minDate: '{attr} must be no earlier than {min}',
+  maxDate: '{attr} must be no later than {max}',
   pattern: '{attr} format is invalid',
   email: '{attr} must be a valid email',
   url: '{attr} must be a valid URL',

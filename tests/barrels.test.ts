@@ -5,6 +5,8 @@ import * as antd from '../src/ant-design/index'
 import type {
   ApplyErrorsOptions,
   AttributeError,
+  DateParser,
+  DateRuleOptions,
   FieldArrayRow,
   FieldError,
   FieldHandle,
@@ -21,6 +23,8 @@ import type {
 } from '../src/index'
 import type {
   ApplyErrorsOptions as HeadlessApplyErrorsOptions,
+  DateParser as HeadlessDateParser,
+  DateRuleOptions as HeadlessDateRuleOptions,
   AttributeError as HeadlessAttributeError,
   FieldError as HeadlessFieldError,
   FieldHandle as HeadlessFieldHandle,
@@ -118,6 +122,16 @@ describe('public barrels', () => {
     expectTypeOf(new headless.Field('a')).toMatchTypeOf<HeadlessFieldHandle>()
     expectTypeOf<HeadlessAttributeError>().toEqualTypeOf<AttributeError>()
     expectTypeOf<HeadlessApplyErrorsOptions>().toEqualTypeOf<ApplyErrorsOptions>()
+    expectTypeOf<HeadlessDateParser>().toEqualTypeOf<DateParser>()
+    expectTypeOf<HeadlessDateRuleOptions>().toEqualTypeOf<DateRuleOptions>()
+  })
+
+  it('date rules follow the (bound, attr?, override?, options?) signature', () => {
+    expectTypeOf(main.rules.minDate).parameters.toEqualTypeOf<
+      [bound: unknown, attr?: string, override?: string, options?: DateRuleOptions]
+    >()
+    expectTypeOf(main.rules.maxDate).returns.toEqualTypeOf<SyncValidator>()
+    expectTypeOf<DateRuleOptions['parse']>().toEqualTypeOf<DateParser | undefined>()
   })
 
   it('main barrel exports the submit helper types', () => {

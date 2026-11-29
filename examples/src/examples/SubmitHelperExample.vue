@@ -2,13 +2,14 @@
 import { ref } from 'vue'
 import { useProvideForm, rules } from '@einhasad-vue/vue-form'
 import TextField from './widgets/TextField.vue'
+import SubmitButton from './widgets/SubmitButton.vue'
 
 interface ApiFailure {
   response?: { status?: number; data?: { result?: { field: string; message: string }[] } }
 }
 
 const form = useProvideForm()
-const { formErrors, loading } = form
+const { formErrors } = form
 const data = ref({ username: '', email: '' })
 const result = ref('')
 
@@ -86,13 +87,11 @@ async function onSubmit() {
     </div>
 
     <div class="demo-form__actions">
-      <button
-        type="submit"
-        class="ds-btn ds-btn--primary ds-btn--sm"
-        :disabled="loading"
-      >
-        {{ loading ? 'Submitting…' : 'Submit' }}
-      </button>
+      <!-- SubmitButton reads the form's loading state with useFormLoading() -->
+      <SubmitButton
+        label="Submit"
+        busy-label="Submitting…"
+      />
     </div>
 
     <div

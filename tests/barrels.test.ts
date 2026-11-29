@@ -41,6 +41,7 @@ describe('public barrels', () => {
       'useField',
       'useFieldArray',
       'useForm',
+      'useFormLoading',
       'useFormOptional',
       'useProvideForm',
     ])
@@ -49,6 +50,7 @@ describe('public barrels', () => {
   it('main barrel re-exports composables, strings helpers, and rules', () => {
     expect(typeof main.useForm).toBe('function')
     expect(typeof main.useFormOptional).toBe('function')
+    expect(typeof main.useFormLoading).toBe('function')
     expect(typeof main.useProvideForm).toBe('function')
     expect(typeof main.useField).toBe('function')
     expect(typeof main.setStrings).toBe('function')

@@ -357,6 +357,11 @@
                 <td>Same lookup as <code>useForm()</code>, but returns <code>undefined</code> without a provider. Never throws, no injection warning. For widgets that also work standalone.</td>
               </tr>
               <tr>
+                <td><code>useFormLoading()</code></td>
+                <td><code>Ref&lt;boolean&gt;</code></td>
+                <td>The <code>loading</code> ref of the nearest form; without a form a ref that is <code>false</code>. Never throws. For a Save button or spinner that is also used outside forms.</td>
+              </tr>
+              <tr>
                 <td><code>useFieldArray(list, { key? })</code></td>
                 <td><code>ComputedRef&lt;FieldArrayRow&lt;T&gt;[]&gt;</code></td>
                 <td><code>{ key, index, row }</code> per row of a ref, computed or getter list. <code>key</code> stays with the row object through deletes, inserts and reordering; pass <code>key: 'id'</code> or a function to use your own id (rows where it is empty get a generated key). Use it as the <code>v-for</code> key next to index-based attributes.</td>
@@ -1033,6 +1038,11 @@
           is being pressed, <code>form.submitIntent</code> is <code>true</code> and fields skip
           their blur validation, so no error appears under the focused field and pushes the
           button away from the click. Try it: focus the empty Username field and click Submit.
+        </p>
+        <p>
+          The button is its own component (<code>widgets/SubmitButton.vue</code>). It calls
+          <code>useFormLoading()</code> to disable itself while the form submits; outside a
+          form the same call returns a ref that stays <code>false</code>.
         </p>
         <ExampleFrame
           file="SubmitHelperExample.vue"

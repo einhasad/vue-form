@@ -4,7 +4,7 @@
 // and headless classes below.
 
 // Composables
-export { useForm, useFormOptional, useProvideForm } from './vue/useForm'
+export { useForm, useFormLoading, useFormOptional, useProvideForm } from './vue/useForm'
 export type { FormContext, SubmitOptions } from './vue/useForm'
 export type { SubmitIntentListeners } from './vue/submitIntent'
 export { useField } from './vue/useField'

@@ -156,6 +156,7 @@ Everything below is imported from `@einhasad-vue/vue-form` unless a subpath is n
 | `useProvideForm()` | A new `FormContext`, provided to descendant components. Call once at the form root. |
 | `useForm()` | The `FormContext` from the nearest `useProvideForm` ancestor. Throws `errFormMissing` when there is none. |
 | `useFormOptional()` | The nearest `FormContext`, or `undefined` when there is no `useProvideForm` ancestor or when called outside `setup()`. Never throws or warns — for widgets that also work outside a form. |
+| `useFormLoading()` | `Ref<boolean>`: the `loading` ref of the nearest form, or a ref that is `false` when there is no form (or outside `setup()`). Never throws or warns — for a Save button or spinner that is also rendered outside forms. |
 | `useField({ attribute, modelValue, validators? })` | `UseFieldReturn`: `{ errors, isInvalid, firstError, validate, validateAsync, onBlur }`. Registers with the nearest form on mount, unregisters on unmount. |
 | `useFieldArray(list, { key? })` | `ComputedRef<FieldArrayRow<T>[]>`: `{ key, index, row }` per row, with a `key` that stays with the row. See [Array fields](#array-fields). |
 
@@ -278,6 +279,7 @@ if (saved) router.push(`/users/${saved.id}`)
 - `send` runs after the async validation, so not in the same tick as the `submit()` call.
 - `undefined` means "nothing was sent" or "`onError` handled it". If your `send()` resolves with `undefined` itself you cannot tell them apart: resolve with a value, or do the success work inside `send`.
 - `SubmitOptions` is `{ onError?(reason: unknown): void | Promise<void> }`.
+- A child component reads the flag with `useFormLoading()`: `const loading = useFormLoading()` then `<button type="submit" :disabled="loading">`.
 - Writing the sequence yourself stays fully supported: `clearErrors()`, `validateAll()`, `validateAllAsync()`, your request, `setFieldErrors` / `setFormErrors`, with `loading` as your own flag.
 
 ### Submit intent

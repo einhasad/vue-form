@@ -135,3 +135,9 @@ export function useForm(): FormContext {
 export function useFormOptional(): FormContext | undefined {
   return hasInjectionContext() ? inject(FORM_KEY, undefined) : undefined
 }
+
+// For controls that follow the form's loading state but are also rendered
+// outside a form (a shared Save button): false there, never throws or warns.
+export function useFormLoading(): Ref<boolean> {
+  return useFormOptional()?.loading ?? ref(false)
+}

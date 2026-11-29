@@ -5,6 +5,7 @@ import type { Validator } from '../../src/headless/types'
 import {
   useProvideForm,
   useForm,
+  useFormLoading,
   useFormOptional,
   type FormContext,
 } from '../../src/vue/useForm'
@@ -412,6 +413,56 @@ describe('useFormOptional', () => {
     })
     const { ctx } = withForm(Inner)
     expect(found).toBe(ctx)
+  })
+})
+
+describe('useFormLoading', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  const SaveButton = defineComponent({
+    setup() {
+      const loading = useFormLoading()
+      return () => h('button', { disabled: loading.value }, loading.value ? 'Saving' : 'Save')
+    },
+  })
+
+  it('inside a form it is the loading ref of that form', async () => {
+    let found!: Ref<boolean>
+    const Probe = defineComponent({
+      setup() {
+        found = useFormLoading()
+        return () => h(SaveButton)
+      },
+    })
+    const { ctx, wrapper } = withForm(Probe)
+    expect(found).toBe(ctx.loading)
+    expect(wrapper.find('button').text()).toBe('Save')
+
+    ctx.loading.value = true
+    await nextTick()
+    expect(wrapper.find('button').text()).toBe('Saving')
+    expect(wrapper.find('button').attributes('disabled')).toBeDefined()
+  })
+
+  it('outside a form it is false and does not warn', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const wrapper = mount(SaveButton)
+    expect(wrapper.find('button').text()).toBe('Save')
+    expect(warn).not.toHaveBeenCalled()
+  })
+
+  it('outside setup it is a false ref', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    expect(useFormLoading().value).toBe(false)
+    expect(warn).not.toHaveBeenCalled()
+  })
+
+  it('two controls outside a form do not share their ref', () => {
+    const first = useFormLoading()
+    first.value = true
+    expect(useFormLoading().value).toBe(false)
   })
 })
 

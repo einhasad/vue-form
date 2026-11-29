@@ -197,6 +197,7 @@ function onInput(event: Event) {
 
 - `validate(undefined)` validates `undefined` (a cleared select); only a call without an argument reads the model.
 - A DOM event argument is ignored, so `@blur="f.onBlur"` and `@change="f.validate"` keep validating the model value.
+- Any other first argument is the value, also when the function is passed as a callback: `watch(source, f.validate)` validates the watched value and `list.forEach(f.validate)` each item. To validate the model there, wrap it: `watch(source, () => f.validate())`.
 - The passed value is treated like an edit: when it differs from the value the field had, server errors are dropped. The next validation without an argument reads the model again.
 
 `useField` does not require a form. Without a `useProvideForm` ancestor it registers nowhere, but `validate`, `validateAsync`, `onBlur`, `errors`, `isInvalid` and `firstError` behave exactly as inside a form — so the same widget works standalone (filters, toolbars, unit tests).

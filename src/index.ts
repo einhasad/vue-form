@@ -8,6 +8,8 @@ export { useForm, useFormOptional, useProvideForm } from './vue/useForm'
 export type { FormContext } from './vue/useForm'
 export { useField } from './vue/useField'
 export type { UseFieldOptions, UseFieldReturn } from './vue/useField'
+export { useFieldArray } from './vue/useFieldArray'
+export type { FieldArrayRow, UseFieldArrayOptions } from './vue/useFieldArray'
 
 // Strings
 export {

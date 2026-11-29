@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { useProvideForm, rules } from '@einhasad-vue/vue-form'
+import { useProvideForm, useFieldArray, rules } from '@einhasad-vue/vue-form'
 import TextField from './widgets/TextField.vue'
 
-interface Part { id: number; sku: string; qty: string }
+interface Part { sku: string; qty: string }
 
 const form = useProvideForm()
-let nextId = 1
-const newPart = (): Part => ({ id: nextId++, sku: '', qty: '1' })
+const newPart = (): Part => ({ sku: '', qty: '1' })
 const parts = ref<Part[]>([newPart(), newPart()])
+// { key, index, row } per row: the key stays with the row, the index is current.
+const partRows = useFieldArray(parts)
 
 // Server-driven rules for *every* row, present and future.
 onMounted(() => {
@@ -56,8 +57,8 @@ function check() {
       </thead>
       <tbody>
         <tr
-          v-for="(row, i) in parts"
-          :key="row.id"
+          v-for="{ key, index: i, row } in partRows"
+          :key="key"
         >
           <td>
             <TextField

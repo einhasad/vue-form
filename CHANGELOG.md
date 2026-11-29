@@ -5,6 +5,7 @@
 ### Added
 
 - `useField({ attribute })` accepts a ref, a computed or a getter (`MaybeRefOrGetter<string>`). When the attribute changes the field re-registers: `getField` / `setFieldErrors` find it under the new attribute at once, its position in `fields` and its errors are kept, and pattern validators are re-matched. This fixes nested rows with a stable `:key` and an index-based attribute: after a row delete, a server error for a shifted row (`parts.0.sku`) matched no field. A plain string is read once, as before.
+- `useFieldArray(list, { key? })`: rows for `v-for` as `{ key, index, row }` with a `key` that stays with the row object through deletes, inserts and reordering, so index-based attributes can be combined with stable keys without adding an id to your data. Types `FieldArrayRow` and `UseFieldArrayOptions`.
 - `Form.register(handle)` / `FormContext.register(handle)` on a handle that is already registered keeps its position and re-matches the pattern validators for its current `attribute` (it used to add a second entry).
 - `useField({ validators })` accepts a ref, a computed or a getter (`MaybeRefOrGetter<Validator[] | undefined>`), read at each validation, so rules can follow `:required` / `:min` props without closures. A plain array is copied once, as before. `setFieldValidators` still replaces everything: after it the ref or getter is no longer read.
 - The headless `Field` constructor accepts a getter `() => Validator[]` as its validators, read at each validation.

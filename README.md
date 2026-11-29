@@ -165,6 +165,7 @@ Everything below is imported from `@einhasad-vue/vue-form` unless a subpath is n
 | `useForm()` | The `FormContext` from the nearest `useProvideForm` ancestor. Throws `errFormMissing` when there is none. |
 | `useFormOptional()` | The nearest `FormContext`, or `undefined` when there is no `useProvideForm` ancestor or when called outside `setup()`. Never throws or warns — for widgets that also work outside a form. |
 | `useField({ attribute, modelValue, validators? })` | `UseFieldReturn`: `{ errors, isInvalid, firstError, validate, validateAsync, onBlur }`. Registers with the nearest form on mount, unregisters on unmount. |
+| `useFieldArray(list, { key? })` | `ComputedRef<FieldArrayRow<T>[]>`: `{ key, index, row }` per row, with a `key` that stays with the row. See [Array fields](#array-fields). |
 
 `useField` options (`UseFieldOptions`):
 
@@ -285,7 +286,7 @@ const vinUnique: Validator = async (v) => {
 formCtx.addFieldValidator('vin', vinUnique)
 ```
 
-Types: `Validator` (sync or async), `SyncValidator`, `FieldError` (`{ message: string; key?: string; [extra: string]: unknown }`), `FieldHandle`.
+Types: `Validator` (sync or async), `SyncValidator`, `FieldError` (`{ message: string; key?: string; [extra: string]: unknown }`), `FieldHandle`, `FieldArrayRow<T>`, `UseFieldArrayOptions<T>`.
 
 ### Changing rules at runtime
 
@@ -590,14 +591,14 @@ There is no `<NestedForm>`. Render `v-for` with a dotted attribute path and you 
 ```vue
 <script setup lang="ts">
 import { ref } from 'vue'
-import { rules, useProvideForm } from '@einhasad-vue/vue-form'
+import { rules, useFieldArray, useProvideForm } from '@einhasad-vue/vue-form'
 import TextInput from './widgets/TextInput.vue'
 
-type Part = { id: number; sku: string; qty: string }
+type Part = { sku: string; qty: string }
 
 useProvideForm()
-let nextId = 1
-const rows = ref<Part[]>([{ id: nextId++, sku: '', qty: '1' }])
+const rows = ref<Part[]>([{ sku: '', qty: '1' }])
+const partRows = useFieldArray(rows)
 const liveRows = {
   get value() {
     return rows.value
@@ -606,23 +607,23 @@ const liveRows = {
 </script>
 
 <template>
-  <button type="button" @click="rows.push({ id: nextId++, sku: '', qty: '1' })">Add row</button>
+  <button type="button" @click="rows.push({ sku: '', qty: '1' })">Add row</button>
   <table>
     <thead><tr><th>SKU</th><th>Qty</th><th>Actions</th></tr></thead>
     <tbody>
-      <tr v-for="(row, i) in rows" :key="row.id">
+      <tr v-for="{ key, index, row } in partRows" :key="key">
         <td>
           <TextInput
             v-model="row.sku"
-            :attribute="`parts.${i}.sku`"
-            :label="`SKU, row ${i + 1}`"
-            :validators="[rules.uniqueIn(liveRows, i, 'sku')]"
+            :attribute="`parts.${index}.sku`"
+            :label="`SKU, row ${index + 1}`"
+            :validators="[rules.uniqueIn(liveRows, index, 'sku')]"
           />
         </td>
         <td>
-          <TextInput v-model="row.qty" :attribute="`parts.${i}.qty`" :label="`Qty, row ${i + 1}`" />
+          <TextInput v-model="row.qty" :attribute="`parts.${index}.qty`" :label="`Qty, row ${index + 1}`" />
         </td>
-        <td><button type="button" @click="rows.splice(i, 1)">Delete row {{ i + 1 }}</button></td>
+        <td><button type="button" @click="rows.splice(index, 1)">Delete row {{ index + 1 }}</button></td>
       </tr>
     </tbody>
   </table>
@@ -630,6 +631,15 @@ const liveRows = {
 ```
 
 **Key the rows by something stable and pass the attribute as a getter.** The widget above calls `useField({ attribute: () => props.attribute, validators: () => props.validators, … })`. When a row is deleted, the rows below keep their components, with their errors, and re-register under the new index: `parts.2.sku` becomes `parts.1.sku`. Pattern validators and server 422 paths keep matching the row the user sees.
+
+**`useFieldArray(list, { key? })`** supplies that stable key. It returns a computed list of `{ key, index, row }` (`FieldArrayRow<T>`):
+
+- `list` is a ref, a computed or a getter of the rows array; `null` / `undefined` counts as empty.
+- `row` is the reactive row itself, so `v-model="row.sku"` writes to your data; `index` is its current position.
+- `key` follows the row object: it survives deletes, inserts and reordering. A row you replace with another object is a new row.
+- `key: 'id'` (a property name) or `key: (row) => row.id` uses your own id; rows where it is `null` or `undefined` (not saved yet) get a generated key.
+- Rows that are not objects (strings, numbers) are keyed by index.
+- Nothing is added to your rows, so the payload you send stays as it is. If your rows already carry a stable id you can skip the helper and write `:key="row.id"`.
 
 A widget that passes `attribute` as a plain string reads it once. With stable keys its rows then keep the index they were mounted with: after deleting row 0, a server error for `parts.0.sku` finds no field. For such a widget key the rows by index (`:key="i"`), so the component at index `i` stays the field `parts.${i}.*`.
 

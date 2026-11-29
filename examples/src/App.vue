@@ -357,6 +357,11 @@
                 <td>Same lookup as <code>useForm()</code>, but returns <code>undefined</code> without a provider. Never throws, no injection warning. For widgets that also work standalone.</td>
               </tr>
               <tr>
+                <td><code>useFieldArray(list, { key? })</code></td>
+                <td><code>ComputedRef&lt;FieldArrayRow&lt;T&gt;[]&gt;</code></td>
+                <td><code>{ key, index, row }</code> per row of a ref, computed or getter list. <code>key</code> stays with the row object through deletes, inserts and reordering; pass <code>key: 'id'</code> or a function to use your own id (rows where it is empty get a generated key). Use it as the <code>v-for</code> key next to index-based attributes.</td>
+              </tr>
+              <tr>
                 <td><code>useField(opts)</code></td>
                 <td><code>{ errors, isInvalid, firstError, validate, validateAsync, onBlur }</code></td>
                 <td>Inside a form: registers on mount, unregisters on unmount. Without a form: skips registration and validates locally with the same return shape. Options and return value are listed below.</td>
@@ -742,6 +747,16 @@
                 <td><code>{ errors, isInvalid, firstError, validate, validateAsync, onBlur }</code> returned by <code>useField</code>.</td>
               </tr>
               <tr>
+                <td><code>FieldArrayRow&lt;T&gt;</code></td>
+                <td>main</td>
+                <td><code>{ key, index, row }</code>, one entry of what <code>useFieldArray</code> returns.</td>
+              </tr>
+              <tr>
+                <td><code>UseFieldArrayOptions&lt;T&gt;</code></td>
+                <td>main</td>
+                <td><code>{ key? }</code>: a property name of the row or <code>(row) =&gt; key</code>.</td>
+              </tr>
+              <tr>
                 <td><code>Validator</code></td>
                 <td>main, /headless</td>
                 <td><code>(value) =&gt; FieldError | undefined | Promise&lt;…&gt;</code>. Any sync or async validator.</td>
@@ -986,7 +1001,8 @@
           apply to every row — including ones added later.
         </p>
         <p>
-          Rows are keyed by a stable id and the widget passes its attribute as a getter
+          Rows come from <code>useFieldArray(parts)</code>, which gives every row a key that
+          stays with it, and the widget passes its attribute as a getter
           (<code>attribute: () =&gt; props.attribute</code>). Remove a row and the rows below
           keep their errors and re-register under the new index, so a server error for
           <code>parts.0.sku</code> always lands on the first row you see. Try it: press

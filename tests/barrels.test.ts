@@ -3,11 +3,13 @@ import * as main from '../src/index'
 import * as headless from '../src/headless/index'
 import * as antd from '../src/ant-design/index'
 import type {
+  FieldArrayRow,
   FieldError,
   FieldHandle,
   FormContext,
   Strings,
   SyncValidator,
+  UseFieldArrayOptions,
   UseFieldOptions,
   UseFieldReturn,
   Validator,
@@ -30,6 +32,7 @@ describe('public barrels', () => {
       'rules',
       'setStrings',
       'useField',
+      'useFieldArray',
       'useForm',
       'useFormOptional',
       'useProvideForm',
@@ -91,6 +94,10 @@ describe('public barrels', () => {
     expectTypeOf(main.getStrings).returns.toEqualTypeOf<Readonly<Strings>>()
     expectTypeOf<FormContext['getField']>().returns.toEqualTypeOf<FieldHandle | undefined>()
     expectTypeOf<FieldError>().toHaveProperty('message')
+    expectTypeOf(main.useFieldArray<{ id: number }>)
+      .parameter(1)
+      .toEqualTypeOf<UseFieldArrayOptions<{ id: number }> | undefined>()
+    expectTypeOf(main.useFieldArray<{ id: number }>).returns.toHaveProperty('value').toEqualTypeOf<FieldArrayRow<{ id: number }>[]>()
   })
 
   it('headless barrel exports the same public types as the main barrel', () => {

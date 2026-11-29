@@ -230,8 +230,9 @@ describe('submit intent: a mouse press that ends without a click', () => {
   })
 })
 
-// Touch and pen: the browser sends pointerup first and the compat mousedown,
-// which moves focus and blurs the field, in a later task.
+// Touch: the browser sends pointerup first and the compat mousedown, which moves
+// focus and blurs the field, in a later task. Pen and unknown pointer types are
+// handled like touch, so the pen cases replay the same order of events.
 describe('submit intent: touch and pen', () => {
   beforeEach(() => {
     vi.useFakeTimers()

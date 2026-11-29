@@ -25,10 +25,11 @@ const pressedSubmitControl = (event: Event): Element | undefined => {
 
 const PRESS_END_EVENTS = ['pointerup', 'pointercancel']
 
-// A mouse blurs the focused field on pointerdown. Touch and pen blur it later:
-// the compat mousedown that moves focus comes after pointerup, in another
-// task, so their pointerup is too early to end the intent. The click or
-// focusin that follows ends it.
+// A mouse blurs the focused field on pointerdown, so its pointerup may end the
+// intent. Touch blurs it later: the compat mousedown that moves focus comes
+// after pointerup, in another task, so a touch pointerup is too early. Pen and
+// unknown pointer types are handled like touch, whatever order their events
+// come in. For all of them the click or focusin that follows ends the intent.
 const fieldBlurStillFollows = (pressEnd: Event): boolean =>
   pressEnd.type === 'pointerup' && (pressEnd as PointerEvent).pointerType !== 'mouse'
 

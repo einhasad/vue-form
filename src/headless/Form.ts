@@ -1,4 +1,4 @@
-import type { FieldHandle, Validator } from './types'
+import type { ApplyErrorsOptions, AttributeError, FieldError, FieldHandle, Validator } from './types'
 
 interface PatternEntry {
   pattern: string
@@ -94,6 +94,29 @@ export class Form {
 
   clearErrors(): void {
     for (const f of this.fields) f.clearErrors()
+  }
+
+  /**
+   * Puts server errors on every field registered under their attribute (two
+   * widgets may share one) and returns the entries no field matched.
+   * `normalize` is applied to both sides of the comparison.
+   */
+  applyErrors(list: readonly AttributeError[], options: ApplyErrorsOptions = {}): FieldError[] {
+    const normalize = options.normalize ?? ((attribute: string) => attribute)
+    const errorsByAttribute = new Map<string, FieldError[]>()
+    for (const { attribute, ...error } of list) {
+      const key = normalize(attribute)
+      errorsByAttribute.set(key, [...(errorsByAttribute.get(key) ?? []), error])
+    }
+    const matched = new Set<string>()
+    for (const f of this.fields) {
+      const key = normalize(f.attribute)
+      const errors = errorsByAttribute.get(key)
+      if (!errors) continue
+      f.setErrors([...errors])
+      matched.add(key)
+    }
+    return list.filter((entry) => !matched.has(normalize(entry.attribute)))
   }
 
   setFieldValidators(attribute: string, validators: Validator[]): void {

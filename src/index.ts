@@ -21,7 +21,14 @@ export {
 export type { Strings } from './headless/strings'
 
 // Types
-export type { Validator, SyncValidator, FieldHandle, FieldError } from './headless/types'
+export type {
+  Validator,
+  SyncValidator,
+  FieldHandle,
+  FieldError,
+  AttributeError,
+  ApplyErrorsOptions,
+} from './headless/types'
 
 // Validator factories
 import * as rules from './headless/rules'

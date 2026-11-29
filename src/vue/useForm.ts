@@ -1,7 +1,13 @@
 import { hasInjectionContext, provide, inject, ref, type InjectionKey, type Ref } from 'vue'
 import { Form } from '../headless/Form'
 import { getStrings } from '../headless/strings'
-import type { FieldError, FieldHandle, Validator } from '../headless/types'
+import type {
+  ApplyErrorsOptions,
+  AttributeError,
+  FieldError,
+  FieldHandle,
+  Validator,
+} from '../headless/types'
 
 // Module-private — never exported. Outside callers cannot bypass useForm/useFormOptional/useProvideForm.
 const FORM_KEY: InjectionKey<FormContext> = Symbol('vue-form')
@@ -27,6 +33,7 @@ export interface FormContext {
   addFieldValidatorsByPattern(pattern: string, validators: Validator[]): () => void
 
   setFormErrors(errors: FieldError[]): void
+  applyErrors(list: readonly AttributeError[], options?: ApplyErrorsOptions): FieldError[]
 
   formErrors: Ref<FieldError[]>
   loading: Ref<boolean>
@@ -78,6 +85,7 @@ export function useProvideForm(): FormContext {
     setFormErrors(errors) {
       formErrors.value = errors
     },
+    applyErrors: (list, options) => form.applyErrors(list, options),
 
     formErrors,
     loading,

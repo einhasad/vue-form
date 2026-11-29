@@ -6,6 +6,14 @@ export interface FieldError {
   [extra: string]: unknown
 }
 
+// What a server reports per field. A type alias, not an interface, so
+// objects typed by your own API interfaces are assignable.
+export type AttributeError = { attribute: string; message: string }
+
+export interface ApplyErrorsOptions {
+  normalize?(attribute: string): string
+}
+
 export type Validator =
   (value: unknown) => FieldError | undefined | Promise<FieldError | undefined>
 

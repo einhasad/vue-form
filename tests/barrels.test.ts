@@ -3,6 +3,8 @@ import * as main from '../src/index'
 import * as headless from '../src/headless/index'
 import * as antd from '../src/ant-design/index'
 import type {
+  ApplyErrorsOptions,
+  AttributeError,
   FieldArrayRow,
   FieldError,
   FieldHandle,
@@ -15,6 +17,8 @@ import type {
   Validator,
 } from '../src/index'
 import type {
+  ApplyErrorsOptions as HeadlessApplyErrorsOptions,
+  AttributeError as HeadlessAttributeError,
   FieldError as HeadlessFieldError,
   FieldHandle as HeadlessFieldHandle,
   Strings as HeadlessStrings,
@@ -107,6 +111,20 @@ describe('public barrels', () => {
     expectTypeOf<HeadlessFieldError>().toEqualTypeOf<FieldError>()
     expectTypeOf<HeadlessStrings>().toEqualTypeOf<Strings>()
     expectTypeOf(new headless.Field('a')).toMatchTypeOf<HeadlessFieldHandle>()
+    expectTypeOf<HeadlessAttributeError>().toEqualTypeOf<AttributeError>()
+    expectTypeOf<HeadlessApplyErrorsOptions>().toEqualTypeOf<ApplyErrorsOptions>()
+  })
+
+  it('applyErrors accepts entries typed by an application interface', () => {
+    interface ApiFieldError {
+      attribute: string
+      message: string
+      code: number
+    }
+    expectTypeOf<ApiFieldError[]>().toMatchTypeOf<Parameters<FormContext['applyErrors']>[0]>()
+    expectTypeOf<readonly AttributeError[]>().toEqualTypeOf<Parameters<FormContext['applyErrors']>[0]>()
+    expectTypeOf<FormContext['applyErrors']>().returns.toEqualTypeOf<FieldError[]>()
+    expectTypeOf<Parameters<headless.Form['applyErrors']>>().toEqualTypeOf<Parameters<FormContext['applyErrors']>>()
   })
 
   it('ant-design barrel exports the FormField slot types', () => {

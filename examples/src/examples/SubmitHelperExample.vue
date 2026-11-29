@@ -17,7 +17,15 @@ async function send(payload: typeof data.value) {
   await new Promise((r) => setTimeout(r, 600))
   if (payload.username.toLowerCase() === 'taken') {
     throw {
-      response: { status: 422, data: { result: [{ field: 'username', message: 'Username already in use' }] } },
+      response: {
+        status: 422,
+        data: {
+          result: [
+            { field: 'username', message: 'Username already in use' },
+            { field: 'plan', message: 'Plan: the free plan is full' },
+          ],
+        },
+      },
     } satisfies ApiFailure
   }
   if (payload.username.toLowerCase() === 'down') throw { response: { status: 500 } } satisfies ApiFailure
@@ -25,11 +33,13 @@ async function send(payload: typeof data.value) {
 }
 
 // Decoding the failure stays yours: the library never looks inside it.
+// applyErrors puts each error on its field and returns the unmatched ones.
 function onError(reason: unknown) {
   const failure = reason as ApiFailure
   const errors = failure.response?.data?.result
   if (failure.response?.status === 422 && Array.isArray(errors)) {
-    for (const e of errors) form.setFieldErrors(e.field, [{ message: e.message }])
+    const unmatched = form.applyErrors(errors.map((e) => ({ attribute: e.field, message: e.message })))
+    form.setFormErrors(unmatched)
   } else {
     form.setFormErrors([{ message: 'Submit failed. Try again.' }])
   }

@@ -513,6 +513,11 @@
                 <td>Top-level form errors. Render them however you want.</td>
               </tr>
               <tr>
+                <td><code>applyErrors(list, { normalize? })</code></td>
+                <td><code>(readonly AttributeError[], ApplyErrorsOptions?) =&gt; FieldError[]</code></td>
+                <td>Puts each <code>{ attribute, message }</code> on every registered field with that attribute (two widgets can share one) and returns the entries no field matched, ready for <code>setFormErrors</code>. <code>normalize</code> is applied to the entry's and the field's attribute before comparing.</td>
+              </tr>
+              <tr>
                 <td><code>setFieldValidators(attr, vs)</code></td>
                 <td><code>(string, Validator[]) =&gt; void</code></td>
                 <td>Replace a registered field's validators, including a ref or getter passed to <code>useField</code>, which is no longer read.</td>
@@ -782,6 +787,16 @@
                 <td><code>{ message, key?, … }</code>. Open shape; extend via interface merging.</td>
               </tr>
               <tr>
+                <td><code>AttributeError</code></td>
+                <td>main, /headless</td>
+                <td><code>{ attribute, message }</code>, one entry of the list given to <code>applyErrors</code>.</td>
+              </tr>
+              <tr>
+                <td><code>ApplyErrorsOptions</code></td>
+                <td>main, /headless</td>
+                <td><code>{ normalize?(attribute) }</code>, the second argument of <code>applyErrors</code>.</td>
+              </tr>
+              <tr>
                 <td><code>FieldHandle</code></td>
                 <td>main, /headless</td>
                 <td>What a form registers: <code>attribute</code>, <code>errors</code>, validate and error-setting methods.</td>
@@ -981,6 +996,13 @@
           <code>undefined</code> when nothing was sent. It is opt-in: a form that never calls it
           behaves exactly as before.
         </p>
+        <p>
+          In <code>onError</code> the example decodes the 422 envelope and calls
+          <code>form.applyErrors(list)</code>: every <code>{ attribute, message }</code> lands on
+          the fields registered under that attribute, and the entries no field matched come
+          back for <code>setFormErrors</code>. Type <code>taken</code>: the username error shows
+          on the field, the error for <code>plan</code> (no such field) above the button.
+        </p>
         <ExampleFrame
           file="SubmitHelperExample.vue"
           :source="submitHelperSource"
@@ -998,7 +1020,8 @@
           The library never inspects rejection shapes. You catch the error your API
           throws, decode the field/message envelope, and call
           <code>setFieldErrors</code>. Anything that doesn't match goes to
-          <code>setFormErrors</code>.
+          <code>setFormErrors</code>. <code>applyErrors</code> does both steps for a whole
+          list; see <a href="#submit-helper">Submit helper</a>.
         </p>
         <div class="ds-callout ds-callout--note">
           <span class="ds-callout__icon">i</span>

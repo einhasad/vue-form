@@ -35,7 +35,7 @@ The library has **no `<Form>` component**. You create the form context yourself 
 ```vue
 <script setup lang="ts">
 import { ref } from 'vue'
-import { useProvideForm, rules, type FieldError } from '@einhasad-vue/vue-form'
+import { useProvideForm, rules } from '@einhasad-vue/vue-form'
 import TextInput from './widgets/TextInput.vue' // your widget, see below
 
 const formCtx = useProvideForm()
@@ -53,18 +53,14 @@ async function send(payload: typeof data.value): Promise<unknown> {
   return r.json()
 }
 
-// Translating a failure into errors is yours: the library never looks inside it.
+// Decoding a failure is yours: the library never looks inside it. applyErrors
+// puts each error on its field and returns the ones no field matched.
 function onError(raw: unknown) {
   const r = raw as ApiFailure
   const result = r.response?.data?.result
   if (r.response?.status === 422 && Array.isArray(result)) {
-    const unmatched: FieldError[] = []
-    for (const e of result) {
-      if (!formCtx.setFieldErrors(e.field, [{ message: e.message }])) {
-        unmatched.push({ message: `${e.field}: ${e.message}` })
-      }
-    }
-    formCtx.setFormErrors(unmatched)
+    const errors = result.map((e) => ({ attribute: e.field, message: e.message }))
+    formCtx.setFormErrors(formCtx.applyErrors(errors))
   } else {
     formCtx.setFormErrors([{ message: 'Submit failed' }])
   }
@@ -208,6 +204,7 @@ function onInput(event: Event) {
 | `clearErrors()` | Clears every field's errors (including server errors) and the form-level errors. |
 | `setFieldErrors(attribute, errors)` | Replaces the errors of the field registered under `attribute` (dotted paths like `parts.0.sku` work). Returns `true` if such a field is registered, `false` if not (the errors are dropped — send them to `setFormErrors`). |
 | `setFormErrors(errors)` | Replaces the form-level errors. Render them however you want. |
+| `applyErrors(list, { normalize? })` | Puts a list of `{ attribute, message }` on the fields and returns the entries no field matched. See [Applying server errors](#applying-server-errors). |
 | `setFieldValidators(attribute, validators)` | Replaces all validators of a registered field (inline ones, a ref or getter passed to `useField`, and any added by a pattern). No-op for an attribute that is not registered. |
 | `addFieldValidator(attribute, validator)` | Appends one validator to a registered field. No-op for an attribute that is not registered. |
 | `addFieldValidatorsByPattern(pattern, validators)` | Adds validators to every field whose attribute matches a dotted wildcard (`parts.*.sku`), now **and** for fields registered later. Returns a disposer `() => void` that removes the pattern and the validators it added. |
@@ -221,6 +218,29 @@ function onInput(event: Event) {
 Removing or replacing validators does not re-validate; current errors stay until the next validation.
 
 **Server errors.** Errors set with `setFieldErrors` (or a handle's `setErrors` / `addError`) are kept through blur, `validateAll()` and `validateAllAsync()` while the field's value is unchanged, listed before validator errors. They disappear when the value changes, on `clearErrors()`, or when new errors are set; changing the value back does not restore them.
+
+#### Applying server errors
+
+`applyErrors(list: readonly AttributeError[], options?: ApplyErrorsOptions): FieldError[]` does the loop every 422 handler repeats. Decoding the response into `{ attribute, message }[]` stays yours:
+
+```ts
+const unmatched = formCtx.applyErrors(
+  body.result.map((e) => ({ attribute: e.field, message: e.message })),
+)
+formCtx.setFormErrors(unmatched)
+```
+
+- The error goes to **every** registered field with that attribute, so two widgets that share an attribute both show it. (`setFieldErrors` reaches only the first one.)
+- Several entries for one attribute become several errors on the field, in list order. Extra properties (`key`, your own) are kept on the error; `attribute` is dropped.
+- Matched fields get their errors replaced; the other fields are not touched. The errors live like any server error (see above).
+- It returns the entries no field matched, unchanged and in list order. They are valid `FieldError`s, so `setFormErrors(unmatched)` shows them; nothing is set on the form by `applyErrors` itself.
+- `normalize(attribute)` is applied to both sides before comparing: to each entry's attribute and to each field's attribute. Use it when the server names fields differently, for example `Parts[0].sku` for a field registered as `parts-0-sku`:
+
+```ts
+formCtx.applyErrors(errors, {
+  normalize: (attribute) => attribute.toLowerCase().replace(/\[(\d+)\]/g, '-$1').replace(/\./g, '-'),
+})
+```
 
 **Disabled and hidden fields.** Every mounted field is validated, whether its control is disabled or hidden with CSS. Unmount it with `v-if`, or clear its rules with `setFieldValidators(attribute, [])`.
 
@@ -311,7 +331,7 @@ const vinUnique: Validator = async (v) => {
 formCtx.addFieldValidator('vin', vinUnique)
 ```
 
-Types: `Validator` (sync or async), `SyncValidator`, `FieldError` (`{ message: string; key?: string; [extra: string]: unknown }`), `FieldHandle`, `FieldArrayRow<T>`, `UseFieldArrayOptions<T>`.
+Types: `Validator` (sync or async), `SyncValidator`, `FieldError` (`{ message: string; key?: string; [extra: string]: unknown }`), `FieldHandle`, `AttributeError` (`{ attribute: string; message: string }`), `ApplyErrorsOptions` (`{ normalize?(attribute: string): string }`), `FieldArrayRow<T>`, `UseFieldArrayOptions<T>`.
 
 ### Changing rules at runtime
 
@@ -439,11 +459,12 @@ No Vue import at runtime. Same `Form` / `Field` classes the Vue layer composes. 
 | `validateAll()` / `validateAllAsync()` | `(): boolean` / `(): Promise<boolean>` — `true` when no field has errors. |
 | `hasErrors()` | `(): boolean` |
 | `clearErrors()` | `(): void` |
+| `applyErrors(list, options?)` | `(readonly AttributeError[], ApplyErrorsOptions?): FieldError[]` — same as on `FormContext`, see [Applying server errors](#applying-server-errors). |
 | `setFieldValidators(attribute, validators)` | `(string, Validator[]): void` |
 | `addFieldValidator(attribute, validator)` | `(string, Validator): void` |
 | `addFieldValidatorsByPattern(pattern, validators)` | `(string, Validator[]): () => void` — returns the disposer. |
 
-Set field errors with `form.getField(attribute)?.setErrors(errors)`.
+Set field errors with `form.getField(attribute)?.setErrors(errors)` or `form.applyErrors(list)`.
 
 ### Ant Design Vue adapter
 
@@ -668,7 +689,7 @@ const liveRows = {
 
 A widget that passes `attribute` as a plain string reads it once. With stable keys its rows then keep the index they were mounted with: after deleting row 0, a server error for `parts.0.sku` finds no field. For such a widget key the rows by index (`:key="i"`), so the component at index `i` stays the field `parts.${i}.*`.
 
-Pair with `addFieldValidatorsByPattern('parts.*.sku', …)` and the schema-driven rules apply to every row, present and future. Server 422 errors with dotted field paths (`parts.0.sku`) attach to the right row via `setFieldErrors`.
+Pair with `addFieldValidatorsByPattern('parts.*.sku', …)` and the schema-driven rules apply to every row, present and future. Server 422 errors with dotted field paths (`parts.0.sku`) attach to the right row via `applyErrors` or `setFieldErrors`.
 
 ## Examples
 

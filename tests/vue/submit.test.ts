@@ -201,3 +201,40 @@ describe('FormContext.submit', () => {
     expect(send).toHaveBeenCalledTimes(2)
   })
 })
+
+describe('FormContext.applyErrors', () => {
+  it('shows the matched errors on their fields and returns the unmatched ones for the form', async () => {
+    const model = ref('Ada')
+    let ctx!: FormContext
+    let name!: ReturnType<typeof useField>
+    const Inner = defineComponent({
+      setup() {
+        name = useField({ attribute: 'name', modelValue: model })
+        return () => null
+      },
+    })
+    const Host = defineComponent({
+      setup() {
+        ctx = useProvideForm()
+        return () => [h(Inner)]
+      },
+    })
+    mount(Host)
+
+    const envelope = [
+      { attribute: 'Name', message: 'Name is taken' },
+      { attribute: 'plan', message: 'Plan is not available' },
+    ]
+    const saved = await ctx.submit(() => Promise.reject({ status: 422, result: envelope }), {
+      onError: (reason) => {
+        const { result } = reason as { result: typeof envelope }
+        ctx.setFormErrors(ctx.applyErrors(result, { normalize: (attribute) => attribute.toLowerCase() }))
+      },
+    })
+
+    expect(saved).toBeUndefined()
+    expect(name.errors.value).toEqual([{ message: 'Name is taken' }])
+    expect(ctx.formErrors.value).toEqual([{ attribute: 'plan', message: 'Plan is not available' }])
+  })
+})
+
